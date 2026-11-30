@@ -1,110 +1,123 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="NotebookLM Unified API Architecture Banner">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="NotebookLM Unified API Aurora Architecture Banner">
   <defs>
-    <linearGradient id="bgGradEn" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#090e1a"/>
-      <stop offset="55%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#131e36"/>
+    <linearGradient id="bgAuroraEn" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0c1238"/>
+      <stop offset="48%" stop-color="#1a1752"/>
+      <stop offset="100%" stop-color="#0b2c4d"/>
     </linearGradient>
-    <linearGradient id="hubFillEn" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#16223b"/>
-      <stop offset="100%" stop-color="#0e172a"/>
+    <linearGradient id="prismaticTitleEn" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="55%" stop-color="#67e8f9"/>
+      <stop offset="100%" stop-color="#c084fc"/>
     </linearGradient>
-    <pattern id="gridDotEn" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1" fill="#334155" opacity="0.4"/>
+    <linearGradient id="borderGlowEn" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.7"/>
+      <stop offset="50%" stop-color="#a855f7" stop-opacity="0.6"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.7"/>
+    </linearGradient>
+    <linearGradient id="hubAuroraEn" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e2266"/>
+      <stop offset="100%" stop-color="#0f3460"/>
+    </linearGradient>
+    <pattern id="gridDotAuroraEn" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#818cf8" opacity="0.28"/>
     </pattern>
   </defs>
 
   <!-- Base Surface -->
-  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#bgGradEn)" stroke="#1e293b" stroke-width="2"/>
-  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#gridDotEn)" opacity="0.55"/>
+  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#bgAuroraEn)" stroke="url(#borderGlowEn)" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#gridDotAuroraEn)"/>
 
-  <!-- Subtle Glow Circles -->
-  <circle cx="190" cy="70" r="140" fill="#0ea5e9" opacity="0.06"/>
-  <circle cx="960" cy="220" r="160" fill="#10b981" opacity="0.05"/>
+  <!-- Atmospheric Aurora Light Orbs -->
+  <circle cx="150" cy="60" r="185" fill="#22d3ee" opacity="0.14"/>
+  <circle cx="520" cy="275" r="190" fill="#a855f7" opacity="0.16"/>
+  <circle cx="1010" cy="85" r="195" fill="#3b82f6" opacity="0.15"/>
+  <circle cx="1060" cy="260" r="150" fill="#10b981" opacity="0.13"/>
+  <circle cx="380" cy="40" r="110" fill="#f59e0b" opacity="0.09"/>
 
   <!-- Left Hero Typography -->
-  <g transform="translate(52, 48)">
+  <g transform="translate(50, 46)">
     <!-- Release Pill -->
-    <rect x="0" y="0" width="270" height="28" rx="14" fill="#10203a" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1"/>
-    <circle cx="16" cy="14" r="4" fill="#10b981"/>
-    <text x="28" y="18" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="600" fill="#bae6fd" letter-spacing="0.5">PERSONAL BETA READY · v0.1.0</text>
+    <rect x="0" y="0" width="278" height="28" rx="14" fill="#1b235c" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1"/>
+    <circle cx="16" cy="14" r="4.5" fill="#34d399"/>
+    <text x="29" y="18" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="700" fill="#a5f3fc" letter-spacing="0.5">PERSONAL BETA READY · v0.1.0</text>
 
     <!-- Main Title -->
-    <text x="0" y="76" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="38" font-weight="800" fill="#f8fafc" letter-spacing="-0.6">NotebookLM Unified API</text>
+    <text x="0" y="76" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="38" font-weight="800" fill="url(#prismaticTitleEn)" letter-spacing="-0.6">NotebookLM Unified API</text>
 
     <!-- Subtitle -->
-    <text x="0" y="114" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15.5" font-weight="500" fill="#cbd5e1">Official Personal Beta API (notebook.googleapis.com) + MCP + Ch2 Gateway</text>
-    <text x="0" y="138" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" fill="#94a3b8">No Enterprise required · Free for consumer Gmail · Built for Web, Agents &amp; IoT</text>
+    <text x="0" y="114" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15.5" font-weight="600" fill="#e2e8f0">Official Personal Beta API (notebook.googleapis.com) + MCP + Ch2 Gateway</text>
+    <text x="0" y="138" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" fill="#c7d2fe">No Enterprise required · Free for consumer Gmail · Built for Web, Agents &amp; IoT</text>
 
     <!-- 3 Feature Chips -->
     <g transform="translate(0, 174)">
-      <rect x="0" y="0" width="160" height="34" rx="8" fill="#111c33" stroke="#38bdf8" stroke-opacity="0.4"/>
-      <text x="14" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#7dd3fc">Personal Beta API</text>
+      <rect x="0" y="0" width="160" height="34" rx="9" fill="#172a5c" stroke="#22d3ee" stroke-opacity="0.7"/>
+      <text x="14" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#67e8f9">Personal Beta API</text>
 
-      <rect x="172" y="0" width="144" height="34" rx="8" fill="#111c33" stroke="#10b981" stroke-opacity="0.4"/>
-      <text x="186" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#6ee7b7">Edge &amp; IoT Ready</text>
+      <rect x="172" y="0" width="146" height="34" rx="9" fill="#103946" stroke="#10b981" stroke-opacity="0.7"/>
+      <text x="187" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#6ee7b7">Edge &amp; IoT Ready</text>
 
-      <rect x="328" y="0" width="166" height="34" rx="8" fill="#111c33" stroke="#f59e0b" stroke-opacity="0.4"/>
-      <text x="342" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#fcd34d">Auto-Sync Upstream</text>
+      <rect x="330" y="0" width="168" height="34" rx="9" fill="#312054" stroke="#f59e0b" stroke-opacity="0.7"/>
+      <text x="345" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700" fill="#fcd34d">Auto-Sync Upstream</text>
     </g>
   </g>
 
   <!-- Right Architectural Schematic -->
   <g transform="translate(598, 34)">
-    <rect x="0" y="0" width="554" height="252" rx="14" fill="#0b1222" fill-opacity="0.88" stroke="#1e293b" stroke-width="1.2"/>
-    <text x="20" y="26" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#64748b" letter-spacing="1.1">SYSTEM TOPOLOGY</text>
+    <rect x="0" y="0" width="554" height="252" rx="14" fill="#0d143d" fill-opacity="0.82" stroke="#6366f1" stroke-opacity="0.45" stroke-width="1.3"/>
+    <text x="20" y="26" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5" font-weight="700" fill="#a5b4fc" letter-spacing="1.1">AURORA GATEWAY TOPOLOGY</text>
 
     <!-- Left Client Column -->
     <g transform="translate(20, 44)">
-      <rect x="0" y="0" width="142" height="52" rx="8" fill="#131f38" stroke="#334155"/>
-      <text x="12" y="22" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="700" fill="#f1f5f9">Beginner / Swagger</text>
-      <text x="12" y="40" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8">/docs No-Code Web UI</text>
+      <rect x="0" y="0" width="142" height="52" rx="9" fill="#172054" stroke="#38bdf8" stroke-opacity="0.6"/>
+      <text x="12" y="22" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">Beginner / Swagger</text>
+      <text x="12" y="40" font-family="ui-monospace, monospace" font-size="10" fill="#7dd3fc">/docs No-Code Web UI</text>
 
-      <rect x="0" y="68" width="142" height="52" rx="8" fill="#131f38" stroke="#334155"/>
-      <text x="12" y="90" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="700" fill="#f1f5f9">Web / SDK / MCP</text>
-      <text x="12" y="108" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8">FastAPI · Node · Claude</text>
+      <rect x="0" y="68" width="142" height="52" rx="9" fill="#231c54" stroke="#a855f7" stroke-opacity="0.6"/>
+      <text x="12" y="90" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">Web / SDK / MCP</text>
+      <text x="12" y="108" font-family="ui-monospace, monospace" font-size="10" fill="#d8b4fe">FastAPI · Node · Claude</text>
 
-      <rect x="0" y="136" width="142" height="52" rx="8" fill="#131f38" stroke="#334155"/>
-      <text x="12" y="158" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="700" fill="#f1f5f9">IoT Edge Devices</text>
-      <text x="12" y="176" font-family="ui-monospace, monospace" font-size="10" fill="#94a3b8">ESP32 · Raspberry Pi</text>
+      <rect x="0" y="136" width="142" height="52" rx="9" fill="#0f3347" stroke="#10b981" stroke-opacity="0.6"/>
+      <text x="12" y="158" font-family="ui-sans-serif, sans-serif" font-size="12" font-weight="700" fill="#f8fafc">IoT Edge Devices</text>
+      <text x="12" y="176" font-family="ui-monospace, monospace" font-size="10" fill="#6ee7b7">ESP32 · Raspberry Pi</text>
     </g>
 
     <!-- Connector Lines Left -> Hub -->
-    <path d="M 162 70 C 185 70, 182 138, 206 138" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.75"/>
-    <path d="M 162 138 L 206 138" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-opacity="0.9"/>
-    <path d="M 162 206 C 185 206, 182 138, 206 138" fill="none" stroke="#10b981" stroke-width="1.6" stroke-opacity="0.75"/>
+    <path d="M 162 70 C 185 70, 182 138, 206 138" fill="none" stroke="#22d3ee" stroke-width="2" stroke-opacity="0.85"/>
+    <path d="M 162 138 L 206 138" fill="none" stroke="#c084fc" stroke-width="2" stroke-opacity="0.9"/>
+    <path d="M 162 206 C 185 206, 182 138, 206 138" fill="none" stroke="#34d399" stroke-width="2" stroke-opacity="0.85"/>
 
     <!-- Center Gateway Hub -->
     <g transform="translate(206, 56)">
-      <rect x="0" y="0" width="146" height="164" rx="12" fill="url(#hubFillEn)" stroke="#38bdf8" stroke-width="1.5"/>
-      <rect x="14" y="14" width="118" height="22" rx="5" fill="#0ea5e9" fill-opacity="0.16"/>
-      <text x="73" y="29" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#38bdf8">GATEWAY CORE</text>
-      <text x="73" y="58" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="13" font-weight="700" fill="#f8fafc">Unified Router</text>
-      <line x1="18" y1="72" x2="128" y2="72" stroke="#1e293b" stroke-width="1"/>
-      <text x="16" y="92" font-family="ui-monospace, monospace" font-size="10" fill="#cbd5e1">• /v1 REST + Auth</text>
-      <text x="16" y="110" font-family="ui-monospace, monospace" font-size="10" fill="#cbd5e1">• /v1/device/* IoT</text>
-      <text x="16" y="128" font-family="ui-monospace, monospace" font-size="10" fill="#cbd5e1">• Auto Fallback</text>
+      <rect x="0" y="0" width="146" height="164" rx="12" fill="url(#hubAuroraEn)" stroke="#22d3ee" stroke-width="1.6"/>
+      <rect x="14" y="14" width="118" height="22" rx="6" fill="#22d3ee" fill-opacity="0.22"/>
+      <text x="73" y="29" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" fill="#67e8f9">GATEWAY CORE</text>
+      <text x="73" y="58" text-anchor="middle" font-family="ui-sans-serif, sans-serif" font-size="13" font-weight="800" fill="#f8fafc">Unified Router</text>
+      <line x1="18" y1="72" x2="128" y2="72" stroke="#6366f1" stroke-opacity="0.5" stroke-width="1"/>
+      <text x="16" y="92" font-family="ui-monospace, monospace" font-size="10" fill="#e0e7ff">• /v1 REST + Auth</text>
+      <text x="16" y="110" font-family="ui-monospace, monospace" font-size="10" fill="#e0e7ff">• /v1/device/* IoT</text>
+      <text x="16" y="128" font-family="ui-monospace, monospace" font-size="10" fill="#6ee7b7">• Auto Fallback</text>
       <text x="16" y="146" font-family="ui-monospace, monospace" font-size="10" fill="#fcd34d">• Drift Monitor</text>
     </g>
 
     <!-- Connector Lines Hub -> Right Channels -->
-    <path d="M 352 138 C 374 138, 372 70, 394 70" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-opacity="0.8"/>
-    <path d="M 352 138 L 394 138" fill="none" stroke="#a78bfa" stroke-width="1.6" stroke-opacity="0.8"/>
-    <path d="M 352 138 C 374 138, 372 206, 394 206" fill="none" stroke="#10b981" stroke-width="1.6" stroke-opacity="0.8"/>
+    <path d="M 352 138 C 374 138, 372 70, 394 70" fill="none" stroke="#22d3ee" stroke-width="2" stroke-opacity="0.9"/>
+    <path d="M 352 138 L 394 138" fill="none" stroke="#c084fc" stroke-width="2" stroke-opacity="0.9"/>
+    <path d="M 352 138 C 374 138, 372 206, 394 206" fill="none" stroke="#34d399" stroke-width="2" stroke-opacity="0.9"/>
 
     <!-- Right Channel Column -->
     <g transform="translate(394, 44)">
-      <rect x="0" y="0" width="140" height="52" rx="8" fill="#131f38" stroke="#38bdf8" stroke-opacity="0.5"/>
-      <text x="12" y="21" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#7dd3fc">Channel 1a</text>
-      <text x="12" y="39" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#cbd5e1">Official Personal Beta</text>
+      <rect x="0" y="0" width="140" height="52" rx="9" fill="#13265c" stroke="#22d3ee" stroke-opacity="0.7"/>
+      <text x="12" y="21" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#67e8f9">Channel 1a</text>
+      <text x="12" y="39" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#e0f2fe">Official Personal Beta</text>
 
-      <rect x="0" y="68" width="140" height="52" rx="8" fill="#131f38" stroke="#a78bfa" stroke-opacity="0.5"/>
-      <text x="12" y="89" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#c4b5fd">Channel 1b</text>
-      <text x="12" y="107" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#cbd5e1">Official Live MCP</text>
+      <rect x="0" y="68" width="140" height="52" rx="9" fill="#2a1d5c" stroke="#c084fc" stroke-opacity="0.7"/>
+      <text x="12" y="89" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#e9d5ff">Channel 1b</text>
+      <text x="12" y="107" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#f3e8ff">Official Live MCP</text>
 
-      <rect x="0" y="136" width="140" height="52" rx="8" fill="#131f38" stroke="#10b981" stroke-opacity="0.5"/>
+      <rect x="0" y="136" width="140" height="52" rx="9" fill="#0d3845" stroke="#34d399" stroke-opacity="0.7"/>
       <text x="12" y="157" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#6ee7b7">Channel 2</text>
-      <text x="12" y="175" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#cbd5e1">Fleet Chat &amp; Studio</text>
+      <text x="12" y="175" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#d1fae5">Fleet Chat &amp; Studio</text>
     </g>
   </g>
 </svg>
