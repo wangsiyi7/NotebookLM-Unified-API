@@ -1,0 +1,28 @@
+# Environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Credentials, OAuth tokens & user configs (NEVER commit)
+data/
+tokens/
+config.json
+.env
+.env.*
+!.env.example
+client_secret*.json
+*storage_state.json
+*.db
+*.sqlite*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.tmp

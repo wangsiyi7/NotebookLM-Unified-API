@@ -1,0 +1,13 @@
+{
+  "mcp_url": "https://notebook.googleapis.com/mcp",
+  "captured_at": "2026-11-30",
+  "tools": [
+    "list_notebooks",
+    "get_notebook",
+    "create_notebook",
+    "update_notebook",
+    "list_sources",
+    "get_source",
+    "create_source"
+  ]
+}

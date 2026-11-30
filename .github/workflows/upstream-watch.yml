@@ -1,0 +1,58 @@
+name: Upstream Protocol Watch
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install core package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+      - name: Probe Google Official MCP & PyPI SDK versions
+        id: probe
+        run: |
+          python - <<'EOF'
+          import asyncio, json, pathlib, httpx
+          from notebooklm_unified_api.channels.official_mcp import probe_official_mcp
+          from notebooklm_unified_api.updater import check_mcp_schema_drift
+
+          async def main():
+              res = await probe_official_mcp()
+              baseline_path = pathlib.Path("protocol_snapshots/official_mcp_baseline.json")
+              drift = check_mcp_schema_drift(res.get("tools") or [], baseline_path=baseline_path) if res.get("reachable") else {"drift_detected": False, "reachable": False}
+              pypi_resp = httpx.get("https://pypi.org/pypi/notebooklm-py/json", timeout=10.0)
+              pypi_ver = pypi_resp.json().get("info", {}).get("version") if pypi_resp.status_code == 200 else "unknown"
+              summary = {
+                  "mcp_reachable": res.get("reachable"),
+                  "mcp_tool_count": len(res.get("tools") or []),
+                  "drift": drift,
+                  "pypi_notebooklm_py_latest": pypi_ver,
+              }
+              print(json.dumps(summary, ensure_ascii=False, indent=2))
+              if res.get("reachable") and drift.get("drift_detected"):
+                  baseline_data = json.loads(baseline_path.read_text(encoding="utf-8"))
+                  baseline_data["tools"] = [t.get("name") for t in (res.get("tools") or []) if t.get("name")]
+                  baseline_path.write_text(json.dumps(baseline_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          asyncio.run(main())
+          EOF
+      - name: Create PR if protocol baseline updated
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore(protocol): sync Google Official MCP tool baseline"
+          title: "chore(protocol): Official MCP tools schema updated"
+          body: "Automated weekly check detected changes in https://notebook.googleapis.com/mcp tool definitions."
+          branch: "bot/mcp-protocol-sync"
