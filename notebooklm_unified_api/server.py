@@ -146,7 +146,13 @@ def create_notebooklm_router(
     @router.post("/auth/client-secret", dependencies=auth_dep)
     async def save_client_secret(body: ClientSecretBody) -> dict[str, Any]:
         try:
-            return official_rest.save_client_secret_content(gw.config, body.raw_json)
+            res = official_rest.save_client_secret_content(gw.config, body.raw_json)
+            if not gw.config.project_id.strip() and res.get("project_id"):
+                merged = gw.config.model_copy(update={"project_id": str(res["project_id"]).strip()})
+                save_config(merged)
+                gw.config = merged
+                res["project_id_autofilled"] = True
+            return res
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

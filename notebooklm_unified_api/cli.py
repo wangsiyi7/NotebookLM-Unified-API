@@ -6,13 +6,14 @@ import argparse
 import asyncio
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 import uvicorn
 
 from . import __version__
 from .channels import official_rest
-from .config import load_config, redact_config_dict, save_config
+from .config import GatewayConfig, load_config, redact_config_dict, save_config
 from .gateway import NotebookLMGateway
 from .server import create_app
 from .updater import check_github_update, perform_self_update
@@ -22,22 +23,34 @@ def _print_json(data: Any) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=2))
 
 
+def _import_client_secret(cfg: GatewayConfig, secret_path: str) -> dict[str, Any]:
+    raw_json = Path(secret_path).expanduser().read_text(encoding="utf-8")
+    res = official_rest.save_client_secret_content(cfg, raw_json)
+    if not cfg.project_id.strip() and res.get("project_id"):
+        cfg.project_id = str(res["project_id"]).strip()
+        save_config(cfg)
+        res["project_id_autofilled"] = True
+    return res
+
+
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="nlm-api", description="NotebookLM Unified API CLI")
+    p = argparse.ArgumentParser(prog="nlm-api", description="NotebookLM Unified API CLI (Official Personal Beta + MCP + Ch2)")
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Initialize ~/.notebooklm_unified_api/config.json")
     p_init.add_argument("--project-id", default=None)
+    p_init.add_argument("--client-secret", default=None, help="Path to Google Cloud Desktop OAuth client_secret.json")
     p_init.add_argument("--api-key", default=None)
     p_init.add_argument("--proxy", default=None)
     p_init.add_argument("--channel", choices=["auto", "official_rest", "official_mcp", "session_ch2"], default=None)
 
     sub.add_parser("doctor", help="Inspect local config, credentials, and live reachability")
-    sub.add_parser("probe", help="Probe Google Official REST + Remote MCP + schema drift")
+    sub.add_parser("probe", help="Probe Google Official Personal Beta REST (notebook.googleapis.com) + Remote MCP + schema drift")
 
-    p_auth = sub.add_parser("auth-oauth", help="Run interactive Google OAuth 2.0 browser login")
+    p_auth = sub.add_parser("auth-oauth", help="Run interactive Google OAuth 2.0 browser login for Personal Beta API")
     p_auth.add_argument("--account", default=None)
+    p_auth.add_argument("--client-secret", default=None, help="Path to Desktop OAuth client_secret.json to import before login")
 
     p_serve = sub.add_parser("serve", help="Start standalone REST & IoT gateway HTTP server")
     p_serve.add_argument("--host", default="127.0.0.1")
@@ -66,7 +79,15 @@ def main(argv: list[str] | None = None) -> int:
         if args.channel is not None:
             cfg.default_channel = args.channel
         saved_path = save_config(cfg)
-        _print_json({"initialized": True, "config_path": str(saved_path), "config": redact_config_dict(cfg)})
+        secret_res = _import_client_secret(cfg, args.client_secret) if args.client_secret else None
+        payload: dict[str, Any] = {
+            "initialized": True,
+            "config_path": str(saved_path),
+            "config": redact_config_dict(cfg),
+        }
+        if secret_res is not None:
+            payload["client_secret"] = secret_res
+        _print_json(payload)
         return 0
 
     gw = NotebookLMGateway(cfg)
@@ -81,6 +102,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "auth-oauth":
+        if args.client_secret:
+            _import_client_secret(cfg, args.client_secret)
         res = official_rest.run_oauth_local_server(cfg, account=args.account)
         _print_json(res)
         return 0

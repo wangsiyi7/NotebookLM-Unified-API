@@ -276,3 +276,44 @@ def test_updater_schema_drift_and_cli_smoke(
     out = json.loads(capsys.readouterr().out)
     assert out["initialized"] is True
     assert out["config"]["project_id"] == "cli-proj"
+
+
+def test_client_secret_cli_and_server_autofill_project_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    secret_payload = {
+        "installed": {
+            "client_id": "1234567890-demo.apps.googleusercontent.com",
+            "project_id": "autofilled-beta-proj",
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+            "client_secret": "GOCSPX-demo-placeholder-secret",
+            "redirect_uris": ["http://localhost"],
+        }
+    }
+    secret_file = tmp_path / "client_secret.json"
+    secret_file.write_text(json.dumps(secret_payload), encoding="utf-8")
+
+    # 1. CLI init --client-secret auto-populates project_id
+    cli_home = tmp_path / "cli_secret_home"
+    monkeypatch.setenv("NLM_API_HOME", str(cli_home))
+    monkeypatch.delenv("NLM_API_PROJECT_ID", raising=False)
+    assert cli_main(["init", "--client-secret", str(secret_file)]) == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    assert cli_out["config"]["project_id"] == "autofilled-beta-proj"
+    assert cli_out["client_secret"]["project_id_autofilled"] is True
+    assert (cli_home / "client_secret.json").is_file()
+
+    # 2. Server POST /v1/auth/client-secret auto-populates project_id when empty
+    srv_home = tmp_path / "srv_secret_home"
+    cfg = GatewayConfig(home_dir=str(srv_home))
+    app = create_app(config=cfg)
+    with TestClient(app) as client:
+        resp = client.post("/v1/auth/client-secret", json={"raw_json": json.dumps(secret_payload)})
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["saved"] is True
+        assert body["project_id_autofilled"] is True
+        cfg_resp = client.get("/v1/config")
+        assert cfg_resp.status_code == 200
+        assert cfg_resp.json()["project_id"] == "autofilled-beta-proj"

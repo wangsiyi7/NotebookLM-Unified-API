@@ -25,27 +25,27 @@
   <!-- Left Hero Typography -->
   <g transform="translate(52, 48)">
     <!-- Release Pill -->
-    <rect x="0" y="0" width="218" height="28" rx="14" fill="#10203a" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1"/>
+    <rect x="0" y="0" width="270" height="28" rx="14" fill="#10203a" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1"/>
     <circle cx="16" cy="14" r="4" fill="#10b981"/>
-    <text x="28" y="18" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="600" fill="#bae6fd" letter-spacing="0.6">UNIFIED GATEWAY · v0.1.0</text>
+    <text x="28" y="18" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="11.5" font-weight="600" fill="#bae6fd" letter-spacing="0.5">PERSONAL BETA READY · v0.1.0</text>
 
     <!-- Main Title -->
     <text x="0" y="76" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="38" font-weight="800" fill="#f8fafc" letter-spacing="-0.6">NotebookLM Unified API</text>
 
     <!-- Subtitle -->
-    <text x="0" y="114" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15.5" font-weight="500" fill="#cbd5e1">3-Channel Gateway: Official REST / MCP + Self-Hosted Automation</text>
-    <text x="0" y="138" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" fill="#94a3b8">Built for zero-code Swagger users, Python/Node/FastAPI apps, and ESP32/Pi IoT edge nodes</text>
+    <text x="0" y="114" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="15.5" font-weight="500" fill="#cbd5e1">Official Personal Beta API (notebook.googleapis.com) + MCP + Ch2 Gateway</text>
+    <text x="0" y="138" font-family="ui-sans-serif, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif" font-size="13.5" fill="#94a3b8">No Enterprise required · Free for consumer Gmail · Built for Web, Agents &amp; IoT</text>
 
     <!-- 3 Feature Chips -->
     <g transform="translate(0, 174)">
-      <rect x="0" y="0" width="144" height="34" rx="8" fill="#111c33" stroke="#38bdf8" stroke-opacity="0.4"/>
-      <text x="14" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#7dd3fc">3-Channel Fusion</text>
+      <rect x="0" y="0" width="160" height="34" rx="8" fill="#111c33" stroke="#38bdf8" stroke-opacity="0.4"/>
+      <text x="14" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#7dd3fc">Personal Beta API</text>
 
-      <rect x="156" y="0" width="150" height="34" rx="8" fill="#111c33" stroke="#10b981" stroke-opacity="0.4"/>
-      <text x="170" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#6ee7b7">Edge &amp; IoT Ready</text>
+      <rect x="172" y="0" width="144" height="34" rx="8" fill="#111c33" stroke="#10b981" stroke-opacity="0.4"/>
+      <text x="186" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#6ee7b7">Edge &amp; IoT Ready</text>
 
-      <rect x="318" y="0" width="166" height="34" rx="8" fill="#111c33" stroke="#f59e0b" stroke-opacity="0.4"/>
-      <text x="332" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#fcd34d">Auto-Sync Upstream</text>
+      <rect x="328" y="0" width="166" height="34" rx="8" fill="#111c33" stroke="#f59e0b" stroke-opacity="0.4"/>
+      <text x="342" y="21" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" fill="#fcd34d">Auto-Sync Upstream</text>
     </g>
   </g>
 
@@ -95,8 +95,8 @@
     <!-- Right Channel Column -->
     <g transform="translate(394, 44)">
       <rect x="0" y="0" width="140" height="52" rx="8" fill="#131f38" stroke="#38bdf8" stroke-opacity="0.5"/>
-      <text x="12" y="21" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#7dd3fc">Channel 1</text>
-      <text x="12" y="39" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#cbd5e1">Official Enterprise</text>
+      <text x="12" y="21" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#7dd3fc">Channel 1a</text>
+      <text x="12" y="39" font-family="ui-sans-serif, sans-serif" font-size="11" fill="#cbd5e1">Official Personal Beta</text>
 
       <rect x="0" y="68" width="140" height="52" rx="8" fill="#131f38" stroke="#a78bfa" stroke-opacity="0.5"/>
       <text x="12" y="89" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#c4b5fd">Channel 1b</text>
