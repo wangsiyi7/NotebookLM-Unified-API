@@ -317,3 +317,73 @@ def test_client_secret_cli_and_server_autofill_project_id(
         cfg_resp = client.get("/v1/config")
         assert cfg_resp.status_code == 200
         assert cfg_resp.json()["project_id"] == "autofilled-beta-proj"
+
+
+def test_upstream_rest_and_mcp_patched_methods(tmp_path: Path) -> None:
+    from notebooklm_unified_api.channels import official_mcp, official_rest
+
+    poll_n = {"cnt": 0}
+
+    def rest_handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/v1/notebooks" and req.method == "GET":
+            assert req.url.params.get("pageToken") == "tok-2"
+            return httpx.Response(200, json={"notebooks": [{"name": "notebooks/nb-2", "displayName": "P2"}]})
+        if req.url.path == "/v1/notebooks/nb-2" and req.method == "GET":
+            return httpx.Response(200, json={"name": "notebooks/nb-2", "displayName": "P2"})
+        if req.url.path == "/v1/notebooks/nb-2" and req.method == "PATCH":
+            body = json.loads(req.content.decode("utf-8"))
+            assert body["name"] == "notebooks/nb-2"
+            assert body["displayName"] == "Renamed"
+            return httpx.Response(200, json=body)
+        if req.url.path == "/v1/notebooks/nb-2/sources/s-9" and req.method == "GET":
+            poll_n["cnt"] += 1
+            st = "PROCESSING" if poll_n["cnt"] == 1 else "ACTIVE"
+            return httpx.Response(200, json={"name": "notebooks/nb-2/sources/s-9", "state": st})
+        return httpx.Response(404)
+
+    def mcp_handler(req: httpx.Request) -> httpx.Response:
+        body = json.loads(req.content.decode("utf-8"))
+        m = body.get("method")
+        if m == "initialize":
+            return httpx.Response(
+                200,
+                headers={"Content-Type": "application/json", "Mcp-Session-Id": "s-up"},
+                json={"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05"}},
+            )
+        if m == "notifications/initialized":
+            return httpx.Response(202)
+        if m == "tools/call":
+            tname = body["params"]["name"]
+            targs = body["params"]["arguments"]
+            if tname == "create_source":
+                return httpx.Response(200, json={"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"name": f"{targs['parent']}/sources/s-new", "state": "ACTIVE"}}})
+            if tname == "list_sources":
+                return httpx.Response(200, json={"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"sources": [{"name": "notebooks/nb-2/sources/s-new"}]}}})
+            if tname == "get_source":
+                return httpx.Response(200, json={"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": {"name": targs["name"], "state": "ACTIVE"}}})
+        return httpx.Response(404)
+
+    cfg = GatewayConfig(home_dir=str(tmp_path / "up_home"), project_id="proj-up")
+
+    async def _run() -> None:
+        rt = httpx.MockTransport(rest_handler)
+        nbs = await official_rest.list_notebooks(cfg, page_token="tok-2", fetch_all=False, transport=rt, access_token="t")
+        assert len(nbs) == 1 and nbs[0]["id"] == "nb-2"
+        got = await official_rest.get_notebook(cfg, "nb-2", transport=rt, access_token="t")
+        assert got["displayName"] == "P2"
+        upd = await official_rest.update_notebook(cfg, "nb-2", "Renamed", transport=rt, access_token="t")
+        assert upd["displayName"] == "Renamed"
+        waited = await official_rest.wait_source_active(cfg, "notebooks/nb-2/sources/s-9", poll_interval=0.01, transport=rt, access_token="t")
+        assert waited["state"] == "ACTIVE" and poll_n["cnt"] == 2
+
+        mt = httpx.MockTransport(mcp_handler)
+        su = await official_mcp.create_source_url(cfg, "nb-2", "https://example.com", "Demo", transport=mt, access_token="t")
+        assert su["state"] == "ACTIVE"
+        st = await official_mcp.create_source_text(cfg, "nb-2", "Note", "# Hi", transport=mt, access_token="t")
+        assert st["name"].endswith("/sources/s-new")
+        ls = await official_mcp.list_sources(cfg, "nb-2", transport=mt, access_token="t")
+        assert len(ls) == 1
+        gs = await official_mcp.get_source(cfg, "notebooks/nb-2/sources/s-new", transport=mt, access_token="t")
+        assert gs["state"] == "ACTIVE"
+
+    asyncio.run(_run())
