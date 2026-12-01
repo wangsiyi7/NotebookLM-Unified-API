@@ -259,16 +259,26 @@ async def call_official_mcp_tool(
         except httpx.TransportError:
             pass
 
-        call_resp = await client.post(
-            mcp_url,
-            headers=_base_headers(token=token, project_id=project_id, session_id=session_id),
-            json={
-                "jsonrpc": "2.0",
-                "method": "tools/call",
-                "params": {"name": tool_name, "arguments": arguments or {}},
-                "id": 2,
-            },
-        )
+        try:
+            call_resp = await client.post(
+                mcp_url,
+                headers=_base_headers(token=token, project_id=project_id, session_id=session_id),
+                json={
+                    "jsonrpc": "2.0",
+                    "method": "tools/call",
+                    "params": {"name": tool_name, "arguments": arguments or {}},
+                    "id": 2,
+                },
+            )
+        except httpx.TransportError as exc:
+            return {
+                "ok": False,
+                "status_code": None,
+                "latency_ms": round((time.perf_counter() - t0) * 1000, 1),
+                "tool_name": tool_name,
+                "result": None,
+                "error": official_rest.format_exception(exc),
+            }
         latency_ms = round((time.perf_counter() - t0) * 1000, 1)
         if call_resp.status_code >= 400:
             return {
@@ -305,17 +315,26 @@ async def call_official_mcp_tool(
         await client.aclose()
 
 
+def _normalize_notebook_name(notebook_id_or_name: str) -> str:
+    s = notebook_id_or_name.strip()
+    return s if s.startswith("notebooks/") else f"notebooks/{s}"
+
+
 async def list_notebooks(
     config: GatewayConfig,
     *,
+    filter_expr: str | None = None,
     account: str | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     access_token: str | None = None,
 ) -> list[dict[str, Any]]:
+    args: dict[str, Any] = {"pageSize": 50}
+    if filter_expr:
+        args["filter"] = filter_expr
     res = await call_official_mcp_tool(
         config,
         "list_notebooks",
-        {"pageSize": 50},
+        args,
         account=account,
         transport=transport,
         access_token=access_token,
@@ -327,7 +346,16 @@ async def list_notebooks(
     for nb in nbs:
         name = nb.get("name", "")
         nb_id = name.split("/")[-1] if "/" in name else name
-        out.append({"id": nb_id, "resource_name": name, "title": nb.get("displayName") or nb_id, "create_time": nb.get("createTime")})
+        out.append(
+            {
+                "id": nb_id,
+                "resource_name": name,
+                "title": nb.get("displayName") or nb_id,
+                "create_time": nb.get("createTime"),
+                "is_owner": True,
+                "role": "owner",
+            }
+        )
     return out
 
 
@@ -353,3 +381,102 @@ async def create_notebook(
     name = nb.get("name", "")
     nb_id = name.split("/")[-1] if "/" in name else name
     return {"id": nb_id, "resource_name": name, "title": nb.get("displayName") or title, "create_time": nb.get("createTime")}
+
+
+async def create_source_url(
+    config: GatewayConfig,
+    notebook_name: str,
+    url: str,
+    display_name: str | None = None,
+    *,
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    source_obj: dict[str, Any] = {"webContent": {"url": url}}
+    if display_name:
+        source_obj["displayName"] = display_name[:500]
+    res = await call_official_mcp_tool(
+        config,
+        "create_source",
+        {"parent": _normalize_notebook_name(notebook_name), "source": source_obj},
+        account=account,
+        transport=transport,
+        access_token=access_token,
+    )
+    if not res["ok"]:
+        raise RuntimeError(res.get("error") or "Official MCP create_source(url) failed")
+    return res["result"]
+
+
+async def create_source_text(
+    config: GatewayConfig,
+    notebook_name: str,
+    display_name: str,
+    content: str,
+    *,
+    mime_type: str = "text/markdown",
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    safe_mime = "text/markdown" if mime_type == "text/markdown" else "text/plain"
+    source_obj = {
+        "displayName": (display_name or "Note")[:500],
+        "mimeType": safe_mime,
+        "textContent": {"content": content},
+    }
+    res = await call_official_mcp_tool(
+        config,
+        "create_source",
+        {"parent": _normalize_notebook_name(notebook_name), "source": source_obj},
+        account=account,
+        transport=transport,
+        access_token=access_token,
+    )
+    if not res["ok"]:
+        raise RuntimeError(res.get("error") or "Official MCP create_source(text) failed")
+    return res["result"]
+
+
+async def list_sources(
+    config: GatewayConfig,
+    notebook_name: str,
+    *,
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> list[dict[str, Any]]:
+    res = await call_official_mcp_tool(
+        config,
+        "list_sources",
+        {"parent": _normalize_notebook_name(notebook_name), "pageSize": 50},
+        account=account,
+        transport=transport,
+        access_token=access_token,
+    )
+    if not res["ok"]:
+        raise RuntimeError(res.get("error") or "Official MCP list_sources failed")
+    data = res["result"] if isinstance(res["result"], dict) else {}
+    return data.get("sources") or []
+
+
+async def get_source(
+    config: GatewayConfig,
+    source_name: str,
+    *,
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    res = await call_official_mcp_tool(
+        config,
+        "get_source",
+        {"name": source_name},
+        account=account,
+        transport=transport,
+        access_token=access_token,
+    )
+    if not res["ok"]:
+        raise RuntimeError(res.get("error") or "Official MCP get_source failed")
+    return res["result"]

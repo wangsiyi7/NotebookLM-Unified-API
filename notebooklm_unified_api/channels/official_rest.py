@@ -387,12 +387,13 @@ async def list_notebooks(
     account: str | None = None,
     filter_expr: str | None = None,
     page_size: int = 50,
+    page_token: str | None = None,
     fetch_all: bool = True,
     transport: httpx.AsyncBaseTransport | None = None,
     access_token: str | None = None,
 ) -> list[dict[str, Any]]:
     result: list[dict[str, Any]] = []
-    cur_token: str | None = None
+    cur_token: str | None = page_token
     for _ in range(10 if fetch_all else 1):
         params: dict[str, Any] = {"pageSize": min(max(1, page_size), 100)}
         if filter_expr:
@@ -450,6 +451,95 @@ async def create_notebook(
         "title": data.get("displayName") or data.get("display_name") or title,
         "create_time": data.get("createTime"),
     }
+
+
+async def get_notebook(
+    config: GatewayConfig,
+    notebook_id: str,
+    *,
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    path = _normalize_notebook_path(notebook_id)
+    return await _request(
+        config,
+        "GET",
+        path,
+        account=account,
+        transport=transport,
+        access_token=access_token,
+    )
+
+
+async def update_notebook(
+    config: GatewayConfig,
+    notebook_id: str,
+    title: str,
+    *,
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    path = _normalize_notebook_path(notebook_id)
+    return await _request(
+        config,
+        "PATCH",
+        path,
+        account=account,
+        params={"updateMask": "display_name"},
+        json_body={"name": path, "displayName": title[:500]},
+        transport=transport,
+        access_token=access_token,
+    )
+
+
+async def get_source(
+    config: GatewayConfig,
+    source_name: str,
+    *,
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    clean = source_name.strip().lstrip("/")
+    return await _request(
+        config,
+        "GET",
+        clean,
+        account=account,
+        transport=transport,
+        access_token=access_token,
+    )
+
+
+async def wait_source_active(
+    config: GatewayConfig,
+    source_name: str,
+    *,
+    timeout_sec: float = 60.0,
+    poll_interval: float = 2.0,
+    account: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+    access_token: str | None = None,
+) -> dict[str, Any]:
+    """Poll GET source until state reaches ACTIVE, FAILED, or timeout expires."""
+    deadline = time.monotonic() + max(1.0, float(timeout_sec))
+    last: dict[str, Any] = {}
+    while True:
+        last = await get_source(
+            config,
+            source_name,
+            account=account,
+            transport=transport,
+            access_token=access_token,
+        )
+        state = str(last.get("state") or "").upper()
+        if state in {"ACTIVE", "FAILED", "DELETING"}:
+            return last
+        if time.monotonic() >= deadline:
+            return last
+        await asyncio.sleep(max(0.2, float(poll_interval)))
 
 
 async def list_sources(
