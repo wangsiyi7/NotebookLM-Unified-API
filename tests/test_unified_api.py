@@ -319,6 +319,192 @@ def test_client_secret_cli_and_server_autofill_project_id(
         assert cfg_resp.json()["project_id"] == "autofilled-beta-proj"
 
 
+def test_remote_mcp_connector_probes_and_composite_tools(tmp_path: Path) -> None:
+    transport, _ = _make_mock_transport()
+    cfg = GatewayConfig(home_dir=str(tmp_path), project_id="proj-mcp", api_key="secret-connector-key")
+
+    class _FakeCh2:
+        @staticmethod
+        def is_available() -> bool:
+            return True
+
+        @staticmethod
+        def check_local_auth(profile: str = "default") -> dict[str, Any]:
+            return {"installed": True, "exists": True, "status": "ok"}
+
+        @staticmethod
+        async def ask_question(profile: str, nb: str, q: str, *, save_as_note: bool = False) -> dict[str, Any]:
+            return {"answer": f"Grounded reply for {nb}: {q}"}
+
+        @staticmethod
+        async def generate_studio(
+            profile: str, nb: str, kind: str, output_dir: Any, *, language: str = "zh_Hans", instructions: str | None = None
+        ) -> dict[str, Any]:
+            return {"status": "done", "kind": kind, "language": language, "instructions": instructions}
+
+    gw = NotebookLMGateway(cfg, transport=transport, ch2_backend=_FakeCh2(), access_token="fake-token")
+    app = create_app(config=cfg, gateway=gw)
+    with TestClient(app) as client:
+        # 4-step Gemini Web Connector probes
+        assert client.head("/mcp").status_code == 200
+        assert client.head("/s/secret-connector-key/mcp").status_code == 200
+        assert client.head("/s/wrong-secret/mcp").status_code == 401
+        assert client.get("/.well-known/oauth-protected-resource").status_code == 404
+        assert client.get("/.well-known/oauth-authorization-server").status_code == 404
+
+        init_r = client.post(
+            "/s/secret-connector-key/mcp",
+            json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2024-11-05"}},
+        )
+        assert init_r.status_code == 200
+        init_res = init_r.json()["result"]
+        assert "nlm_read" in init_res["instructions"]
+
+        list_r = client.post(
+            "/s/secret-connector-key/mcp",
+            json={"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        )
+        assert list_r.status_code == 200
+        tools = {t["name"]: t for t in list_r.json()["result"]["tools"]}
+        assert tools["nlm_read"]["annotations"]["readOnlyHint"] is True
+        assert tools["nlm_read"]["annotations"]["destructiveHint"] is False
+        assert tools["nlm_write"]["annotations"]["readOnlyHint"] is False
+
+        # Composite read + write calls
+        call_read = client.post(
+            "/mcp",
+            headers={"Authorization": "Bearer secret-connector-key"},
+            json={
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "tools/call",
+                "params": {"name": "nlm_read", "arguments": {"action": "list_notebooks"}},
+            },
+        )
+        assert call_read.status_code == 200
+        assert call_read.json()["result"]["isError"] is False
+        assert call_read.json()["result"]["structuredContent"]["data"]["notebooks"][0]["id"] == "nb-1"
+
+        call_write = client.post(
+            "/s/secret-connector-key/mcp",
+            json={
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "tools/call",
+                "params": {
+                    "name": "nlm_write",
+                    "arguments": {"action": "generate_studio", "notebook_id": "nb-1", "kind": "audio", "language": "zh_Hans"},
+                },
+            },
+        )
+        assert call_write.status_code == 200
+        assert call_write.json()["result"]["isError"] is False
+        assert call_write.json()["result"]["structuredContent"]["data"]["kind"] == "audio"
+
+
+def test_chatgpt_bot_openapi_studio_base64_and_cloud_env_bootstrap(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import base64
+
+    secret_payload = {
+        "installed": {
+            "client_id": "99999-cloud.apps.googleusercontent.com",
+            "project_id": "cloud-boot-proj",
+            "client_secret": "GOCSPX-cloud-demo",
+        }
+    }
+    token_payload = {"token": "tok-demo", "refresh_token": "ref-demo", "client_id": "99999"}
+
+    cloud_home = tmp_path / "cloud_home"
+    monkeypatch.setenv("NLM_API_HOME", str(cloud_home))
+    monkeypatch.delenv("NLM_API_PROJECT_ID", raising=False)
+    monkeypatch.setenv(
+        "NLM_API_CLIENT_SECRET_B64",
+        base64.b64encode(json.dumps(secret_payload).encode("utf-8")).decode("ascii"),
+    )
+    monkeypatch.setenv(
+        "NLM_API_OAUTH_TOKEN_B64",
+        base64.b64encode(json.dumps(token_payload).encode("utf-8")).decode("ascii"),
+    )
+    boot_cfg = load_config()
+    assert boot_cfg.project_id == "cloud-boot-proj"
+    assert (cloud_home / "client_secret.json").is_file()
+    assert (cloud_home / "tokens" / "oauth_default.json").is_file()
+
+    transport, _ = _make_mock_transport()
+    boot_cfg.api_key = "top-secret-cloud-key"
+
+    class _FakeStudioCh2:
+        @staticmethod
+        def is_available() -> bool:
+            return True
+
+        @staticmethod
+        def check_local_auth(profile: str = "default") -> dict[str, Any]:
+            return {"installed": True, "exists": True, "status": "ok"}
+
+        @staticmethod
+        async def generate_studio(
+            profile: str, nb: str, kind: str, output_dir: Any, *, language: str = "zh_Hans", instructions: str | None = None
+        ) -> dict[str, Any]:
+            return {"status": "done", "kind": kind, "language": language}
+
+    gw = NotebookLMGateway(boot_cfg, transport=transport, ch2_backend=_FakeStudioCh2(), access_token="fake-token")
+    app = create_app(config=boot_cfg, gateway=gw)
+    headers = {"Authorization": "Bearer top-secret-cloud-key"}
+
+    with TestClient(app) as client:
+        oa = client.get("/v1/agents/openapi-chatgpt.json?server_url=https://nlm.example.com")
+        assert oa.status_code == 200
+        oa_json = oa.json()
+        assert oa_json["openapi"] == "3.1.0"
+        assert oa_json["servers"][0]["url"] == "https://nlm.example.com"
+        assert "/v1/sources/upload-base64" in oa_json["paths"]
+        assert "/v1/studio/generate" in oa_json["paths"]
+
+        man = client.get("/v1/agents/manifests?server_url=https://nlm.example.com")
+        assert man.status_code == 200
+        man_text = man.text
+        assert "top-secret-cloud-key" not in man_text
+        assert "chatgpt_gpt_bot" in man.json()
+        assert "gemini_web_connector" in man.json()
+
+        b64_up = client.post(
+            "/v1/sources/upload-base64",
+            headers=headers,
+            json={
+                "notebook_id": "nb-1",
+                "filename": "notes.txt",
+                "content_base64": base64.b64encode(b"hello cloud agent").decode("ascii"),
+            },
+        )
+        assert b64_up.status_code == 200
+        assert b64_up.json()["ok"] is True
+
+        st = client.post(
+            "/v1/studio/generate",
+            headers=headers,
+            json={"notebook_id": "nb-1", "kind": "slide_deck", "language": "zh_Hans"},
+        )
+        assert st.status_code == 200
+        assert st.json()["data"]["kind"] == "slide_deck"
+
+    # CLI agent-export & export-cloud-env
+    out_dir = tmp_path / "agent_pack"
+    assert cli_main(["agent-export", "--base-url", "https://nlm.example.com", "--out", str(out_dir)]) == 0
+    exp_out = json.loads(capsys.readouterr().out)
+    assert exp_out["exported"] is True
+    assert (out_dir / "chatgpt-actions-openapi.json").is_file()
+    assert (out_dir / "agent-manifests.json").is_file()
+    assert (out_dir / "CHATGPT_BOT_INSTRUCTIONS.md").is_file()
+
+    assert cli_main(["export-cloud-env"]) == 0
+    env_out = json.loads(capsys.readouterr().out)
+    assert env_out["revealed"] is False
+    assert "REDACTED_BASE64" in env_out["cloud_env"]["NLM_API_CLIENT_SECRET_B64"]
+
+
 def test_upstream_rest_and_mcp_patched_methods(tmp_path: Path) -> None:
     from notebooklm_unified_api.channels import official_mcp, official_rest
 

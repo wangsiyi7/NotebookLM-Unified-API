@@ -7,11 +7,13 @@
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#-官方个人内测-api-配置41-步免企业版">个人内测配置 (免企业版)</a>
   &nbsp;·&nbsp;
+  <a href="#-全平台-agent-兼容与一键云端部署chatgpt-bot--gemini--claude">Agent 兼容 &amp; 云端部署</a>
+  &nbsp;·&nbsp;
   <a href="#-轨道-a小白零代码-3-分钟上手">小白 3 分钟版</a>
   &nbsp;·&nbsp;
   <a href="#-轨道-b开发者与硬件工程师集成">开发者 / IoT 版</a>
   &nbsp;·&nbsp;
-  <a href="#-rest-api-完整端点速查17-个路由">API 文档</a>
+  <a href="#-rest-api-与云端-mcp-完整端点速查">API 文档</a>
 </p>
 
 [![CI](https://github.com/wangsiyi7/NotebookLM-Unified-API/actions/workflows/ci.yml/badge.svg)](https://github.com/wangsiyi7/NotebookLM-Unified-API/actions/workflows/ci.yml)
@@ -68,7 +70,38 @@ Google 官方个人内测版（Public Preview）与自研自动化方案各有�
 | **新手 / 非开发者 / 产品体验** | **[轨道 A：小白零代码可视化版](#-轨道-a小白零代码-3-分钟上手)**（附[完整 5 步手册](docs/QUICKSTART_BEGINNER.md)） | 3 条命令启动服务 + 浏览器打开 `/docs` 直接点击试玩官方接口 | ~3 分钟 |
 | **Python / Web / FastAPI 开发者** | **[轨道 B：SDK & FastAPI 路由挂载](#-轨道-b开发者与硬件工程师集成)** | `NotebookLMGateway` 异步 SDK，或 3 行代码挂载 `/v1/*` 到现有后端 | ~2 分钟 |
 | **嵌入式 / ESP32 / 树莓派工程师** | **[轨道 B：IoT 精简端点 `/v1/device/*`](#-轨道-b开发者与硬件工程师集成)** | 窄包体低内存 JSON 接口 + 原生 200 MiB 二进制上传 + 现成固件示例 | ~5 分钟 |
-| **Claude / Cursor / Antigravity Agent** | **[轨道 B：stdio MCP Server (`nlm-api-mcp`)](#-轨道-b开发者与硬件工程师集成)** | 9 个标准化 MCP Tool，复制 JSON 配置即可让你的 Agent 读写笔记本 | ~1 分钟 |
+| **Claude / Cursor / Antigravity Agent** | **[轨道 B：stdio MCP Server (`nlm-api-mcp`)](#-轨道-b开发者与硬件工程师集成)** | 12 个标准化本地 MCP Tool，或云端 Remote Streamable HTTP `/mcp` 直连 | ~1 分钟 |
+| **ChatGPT `.bot` / Gemini / Coze / Dify** | **[多平台 Agent 兼容与一键云端部署](#-全平台-agent-兼容与一键云端部署chatgpt-bot--gemini--claude)**（附[云端部署全指南](docs/CLOUD_DEPLOY_AGENTS.md)） | 自动生成 ChatGPT OpenAPI 3.1.0、Gemini 免 OAuth 密钥路径 MCP 与 Render/Docker/Cloudflare 一键上云 | ~3 分钟 |
+
+---
+
+## 🤖 全平台 Agent 兼容与一键云端部署（ChatGPT `.bot` / Gemini / Claude）
+
+本仓库内置了完整的 **Universal Agent Adapter** 与**一键云端部署套件**，让任意云端 Agent 平台都能无缝调用 NotebookLM 的**全部能力**（笔记本 CRUD、URL/文本入库、200 MiB Base64 文件上传、引用问答 `ask`、Studio 音视频生成与官方 MCP 透传）：
+
+| 目标 Agent 平台 | 原生兼容接入方式 | 一键配置入口 |
+| :--- | :--- | :--- |
+| **ChatGPT Custom GPT / `.bot`** | OpenAPI 3.1.0 Actions（12 个精简全能力接口 + `x-openai-isConsequential` 标注 + Bearer 鉴权） | 导入 `https://<域名>/v1/agents/openapi-chatgpt.json` |
+| **Gemini Web Connected Apps** | Remote Streamable HTTP MCP 密钥路径直连（2 个聚合工具 `nlm_read` / `nlm_write`，只读免反复弹窗） | `https://<域名>/s/<NLM_API_KEY>/mcp` |
+| **Claude / Cursor / Antigravity** | Remote Streamable HTTP MCP（`POST /mcp`）或本机 stdio `nlm-api-mcp`（12 个工具） | `https://<域名>/mcp` + `Bearer` |
+| **Coze / Dify / FastGPT / n8n** | 标准 OpenAPI 3.1.0 导入 + OpenAI Function Calling 工具 JSON | `GET /v1/agents/manifests` |
+
+### 3 步快速上云（支持零成本免绑卡）
+
+```bash
+# 1. 把本机已授权的个人内测 OAuth 凭据导出为云端 Base64 环境变量（容器启动自动解码落盘）
+nlm-api export-cloud-env --reveal
+
+# 2. 任选一种部署方式（已内置全部模板）：
+#    - 零成本免信用卡 60 秒公网 HTTPS：docker compose --profile tunnel up -d
+#    - Render.com 免费层 Blueprint：仓库内置 render.yaml + Dockerfile
+#    - Railway / Fly.io：仓库内置 railway.toml / fly.toml
+
+# 3. 导出所有 Agent 平台的即用配置包（OpenAPI + GPT 指令提示词 + 多端 Manifest）
+nlm-api agent-export --base-url https://your-gateway-domain.example.com --out ./agent-pack
+```
+
+> 完整图文步骤与各平台粘贴指引请查看：**[多平台 Agent 接入与一键云端部署指南 →](docs/CLOUD_DEPLOY_AGENTS.md)**
 
 ---
 
@@ -214,8 +247,8 @@ app.include_router(create_notebooklm_router(prefix="/v1"))
 }
 ```
 
-暴露的 **9 个标准 MCP Tools**：
-`nlm_capabilities` · `nlm_probe` · `nlm_list_notebooks` · `nlm_create_notebook` · `nlm_add_url` · `nlm_add_text` · `nlm_add_file` · `nlm_ask` · `nlm_check_update`
+暴露的 **12 个标准本地 MCP Tools**：
+`nlm_capabilities` · `nlm_probe` · `nlm_list_notebooks` · `nlm_create_notebook` · `nlm_list_sources` · `nlm_add_url` · `nlm_add_text` · `nlm_add_file` · `nlm_ask` · `nlm_generate_studio` · `nlm_call_official_mcp` · `nlm_check_update`
 
 </details>
 
@@ -245,13 +278,13 @@ curl -X POST http://127.0.0.1:8788/v1/ask \
 
 ---
 
-## 📡 REST API 完整端点速查（17 个路由）
+## 📡 REST API 与云端 MCP 完整端点速查
 
-定义于 [`notebooklm_unified_api/server.py`](notebooklm_unified_api/server.py)，默认前缀 `/v1`：
+定义于 [`notebooklm_unified_api/server.py`](notebooklm_unified_api/server.py) 与 [`notebooklm_unified_api/agent_adapters.py`](notebooklm_unified_api/agent_adapters.py)，默认前缀 `/v1`：
 
 | 分组 | Method & Path | 鉴权要求 | 功能说明 |
 | :--- | :--- | :--- | :--- |
-| **健康与探测** | `GET /v1/health` | 免鉴权 | 轻量级存活探针，适合 Docker / K8s / 设备心跳检测 |
+| **健康与探测** | `GET /v1/health` | 免鉴权 | 轻量级存活探针，适合 Docker / Render / K8s / 设备心跳检测 |
 | | `GET /v1/capabilities` | 可选 API Key | 返回当前已激活的个人内测 REST / MCP 与 `[ch2]` 就绪状态 |
 | | `GET /v1/probe` | 可选 API Key | 实时探测 `notebook.googleapis.com` REST/MCP 与工具漂移情况 |
 | **配置与认证** | `GET /v1/config` | 可选 API Key | 查看脱敏后的当前网关配置 |
@@ -262,8 +295,14 @@ curl -X POST http://127.0.0.1:8788/v1/ask \
 | | `GET /v1/notebooks/{notebook_id}/sources` | 可选 API Key | 查看指定 Notebook 内的全部来源资料 |
 | | `POST /v1/sources/url` | 可选 API Key | 向 Notebook 添加网页/文档 URL 资料 |
 | | `POST /v1/sources/text` | 可选 API Key | 向 Notebook 直接写入纯文本来源 |
-| **问答与官方 MCP** | `POST /v1/ask` | 可选 API Key | 基于指定 Notebook 发起问答（`session_ch2` 提供引用回答） |
+| | `POST /v1/sources/upload-base64` | 可选 API Key | 云端 Agent 专用 Base64 文件上传（PDF/音视频/文档，最高 200 MiB） |
+| **问答 / Studio / MCP** | `POST /v1/ask` | 可选 API Key | 基于指定 Notebook 发起问答（`session_ch2` 提供引用回答） |
+| | `POST /v1/studio/generate` | 可选 API Key | 生成音视频 / 幻灯片 / 思维导图 / 测验等 Studio 资产（`session_ch2`） |
 | | `POST /v1/mcp/call` | 可选 API Key | 透传调用 Google 官方 Streamable HTTP MCP 工具 |
+| **多平台 Agent 适配** | `GET /v1/agents/openapi-chatgpt.json` | 公开 Schema | 动态生成 ChatGPT `.bot` / Custom GPT / Coze / Dify OpenAPI 3.1.0 |
+| | `GET /v1/agents/manifests` | 脱敏公开 | 输出全平台 Agent 粘贴配置与推荐指令（绝不泄露真实密钥） |
+| | `POST / HEAD /mcp` | 可选 API Key | 云端 Remote Streamable HTTP MCP（`nlm_read` + `nlm_write` 聚合工具） |
+| | `POST / HEAD /s/{secret}/mcp` | 路径密钥鉴权 | Gemini Web Connected Apps 免 OAuth 密钥路径直连 MCP |
 | **硬件物联网专口** | `POST /v1/device/ingest` | 可选 API Key | 硬件设备低开销紧凑 JSON（`nb`, `title`, `text`/`url`）入库接口 |
 | | `POST /v1/device/upload-raw` | 可选 API Key | 硬件设备原始字节流上传入库接口（上限 200 MiB） |
 | | `POST /v1/device/ask` | 可选 API Key | 硬件设备窄字段（`nb`, `q`, `max_chars`）精简问答返回接口 |
@@ -283,7 +322,10 @@ curl -X POST http://127.0.0.1:8788/v1/ask \
 | `NLM_API_DEFAULT_CHANNEL` | 默认路由策略（`auto` / `official_rest` / `official_mcp` / `session_ch2`） | `auto` |
 | `NLM_API_LANGUAGE` | 默认输出语言代码 | `zh_Hans` |
 | `NLM_API_PROXY` | HTTP / HTTPS 网络代理地址 | `http://127.0.0.1:7890` |
-| `NLM_API_KEY` | 开启后要求非健康检查接口携带 `X-API-Key` 或 `Bearer` 令牌 | 留空（建议局域网部署时设置） |
+| `NLM_API_KEY` | 开启后要求非健康检查接口携带 `X-API-Key` 或 `Bearer` 令牌 | 留空（公网部署强烈建议设置） |
+| `NLM_API_PUBLIC_URL` | 云端公网 HTTPS 根地址（用于生成 ChatGPT OpenAPI 与 Agent Manifest） | `https://your-app.onrender.com` |
+| `NLM_API_CLIENT_SECRET_B64` | 云端无状态容器启动时自动解码落盘的 `client_secret.json` Base64 | 用 `nlm-api export-cloud-env --reveal` 生成 |
+| `NLM_API_OAUTH_TOKEN_B64` | 云端无状态容器启动时自动解码落盘的 OAuth Token Base64 | 用 `nlm-api export-cloud-env --reveal` 生成 |
 | `NLM_API_GITHUB_REPO` | 自动检查更新所跟踪的 GitHub 仓库 | `wangsiyi7/NotebookLM-Unified-API` |
 
 ---

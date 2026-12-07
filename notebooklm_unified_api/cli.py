@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,7 @@ from typing import Any
 import uvicorn
 
 from . import __version__
+from .agent_adapters import build_agent_manifests, build_chatgpt_bot_instructions, build_chatgpt_openapi
 from .channels import official_rest
 from .config import GatewayConfig, load_config, redact_config_dict, save_config
 from .gateway import NotebookLMGateway
@@ -52,10 +55,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_auth.add_argument("--account", default=None)
     p_auth.add_argument("--client-secret", default=None, help="Path to Desktop OAuth client_secret.json to import before login")
 
-    p_serve = sub.add_parser("serve", help="Start standalone REST & IoT gateway HTTP server")
+    p_serve = sub.add_parser("serve", help="Start standalone REST, Remote MCP & IoT gateway HTTP server")
     p_serve.add_argument("--host", default="127.0.0.1")
-    p_serve.add_argument("--port", type=int, default=8788)
+    p_serve.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8788")))
     p_serve.add_argument("--api-key", default=None)
+
+    p_exp = sub.add_parser("agent-export", help="Export ChatGPT .bot OpenAPI, instructions & multi-agent manifests")
+    p_exp.add_argument("--base-url", required=True, help="Public HTTPS base URL of your deployed gateway")
+    p_exp.add_argument("--out", default="./agent-pack", help="Output directory for generated Agent files")
+
+    p_env = sub.add_parser("export-cloud-env", help="Generate Base64 cloud env vars for Render/Railway/Fly/Docker")
+    p_env.add_argument("--account", default=None, help="Account alias (defaults to config default_account)")
+    p_env.add_argument("--reveal", action="store_true", help="Print full Base64 values (redacted preview by default)")
 
     sub.add_parser("check-update", help="Check GitHub Releases & Official MCP schema drift")
 
@@ -113,6 +124,57 @@ def main(argv: list[str] | None = None) -> int:
             cfg.api_key = args.api_key
         app = create_app(config=cfg)
         uvicorn.run(app, host=args.host, port=args.port)
+        return 0
+
+    if args.command == "agent-export":
+        out_dir = Path(args.out).expanduser().resolve()
+        out_dir.mkdir(parents=True, exist_ok=True)
+        openapi_path = out_dir / "chatgpt-actions-openapi.json"
+        manifests_path = out_dir / "agent-manifests.json"
+        prompt_path = out_dir / "CHATGPT_BOT_INSTRUCTIONS.md"
+        openapi_path.write_text(
+            json.dumps(build_chatgpt_openapi(args.base_url), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        manifests_path.write_text(
+            json.dumps(
+                build_agent_manifests(args.base_url, api_key_configured=bool((cfg.api_key or "").strip())),
+                ensure_ascii=False,
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        prompt_path.write_text(build_chatgpt_bot_instructions(args.base_url), encoding="utf-8")
+        _print_json(
+            {
+                "exported": True,
+                "base_url": args.base_url.rstrip("/"),
+                "files": [str(openapi_path), str(manifests_path), str(prompt_path)],
+            }
+        )
+        return 0
+
+    if args.command == "export-cloud-env":
+        acct = (args.account or cfg.default_account or "default").strip()
+        secret_path = cfg.get_client_secret_path()
+        token_path = cfg.get_oauth_token_path(acct)
+        env_out: dict[str, Any] = {
+            "NLM_API_PROJECT_ID": cfg.project_id or "<YOUR_GCP_PROJECT_ID>",
+            "NLM_API_KEY": "<SET_A_STRONG_RANDOM_API_KEY>",
+            "NLM_API_CLIENT_SECRET_B64": None,
+            "NLM_API_OAUTH_TOKEN_B64": None,
+        }
+        for key_name, path in (
+            ("NLM_API_CLIENT_SECRET_B64", secret_path),
+            ("NLM_API_OAUTH_TOKEN_B64", token_path),
+        ):
+            if path.is_file():
+                b64_val = base64.b64encode(path.read_bytes()).decode("ascii")
+                env_out[key_name] = b64_val if args.reveal else f"<REDACTED_BASE64 len={len(b64_val)} pass --reveal>"
+            else:
+                env_out[key_name] = f"<NOT_FOUND at {path}>"
+        _print_json({"account": acct, "revealed": bool(args.reveal), "cloud_env": env_out})
         return 0
 
     if args.command == "check-update":

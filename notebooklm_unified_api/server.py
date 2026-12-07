@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hmac
 from typing import Any
 
-from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
+from .agent_adapters import build_agent_manifests, build_chatgpt_openapi, handle_remote_mcp_rpc
 from .channels import official_rest
-from .config import GatewayConfig, load_config, redact_config_dict, save_config
+from .config import (
+    GatewayConfig,
+    bootstrap_credentials_from_env,
+    load_config,
+    redact_config_dict,
+    save_config,
+)
 from .gateway import NotebookLMGateway
 from .updater import check_github_update
 
@@ -39,10 +49,27 @@ class SourceTextBody(BaseModel):
     channel: str | None = None
 
 
+class SourceBase64Body(BaseModel):
+    notebook_id: str = Field(..., min_length=1)
+    filename: str = Field(..., min_length=1, max_length=500)
+    content_base64: str = Field(..., min_length=1)
+    mime_type: str | None = None
+    account: str | None = None
+
+
 class AskBody(BaseModel):
     notebook_id: str = Field(..., min_length=1)
     question: str = Field(..., min_length=1)
     save_as_note: bool = False
+    account: str | None = None
+
+
+class StudioGenerateBody(BaseModel):
+    notebook_id: str = Field(..., min_length=1)
+    kind: str = Field(..., min_length=1)
+    language: str | None = None
+    instructions: str | None = None
+    output_dir: str | None = None
     account: str | None = None
 
 
@@ -207,6 +234,26 @@ def create_notebooklm_router(
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @router.post("/sources/upload-base64", dependencies=auth_dep)
+    async def upload_base64(body: SourceBase64Body) -> dict[str, Any]:
+        try:
+            cleaned = "".join(body.content_base64.split())
+            raw_bytes = base64.b64decode(cleaned.encode("ascii"), validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid content_base64: {exc}") from exc
+        if not raw_bytes:
+            raise HTTPException(status_code=400, detail="Decoded binary payload is empty")
+        try:
+            return await gw.add_bytes(
+                body.notebook_id,
+                raw_bytes,
+                body.filename,
+                mime_type=body.mime_type,
+                account=body.account,
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
     @router.post("/ask", dependencies=auth_dep)
     async def ask(body: AskBody) -> dict[str, Any]:
         try:
@@ -215,6 +262,37 @@ def create_notebooklm_router(
             )
         except Exception as exc:  # noqa: BLE001
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/studio/generate", dependencies=auth_dep)
+    async def generate_studio(body: StudioGenerateBody) -> dict[str, Any]:
+        out_dir = body.output_dir or str(gw.config.home_path() / "studio_outputs")
+        try:
+            return await gw.generate_studio(
+                body.notebook_id,
+                body.kind,
+                out_dir,
+                language=body.language,
+                instructions=body.instructions,
+                account=body.account,
+            )
+        except Exception as exc:  # noqa: BLE001
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/agents/openapi-chatgpt.json")
+    async def agent_openapi_chatgpt(
+        request: Request,
+        server_url: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        resolved = (server_url or gw.config.public_base_url or str(request.base_url)).rstrip("/")
+        return build_chatgpt_openapi(resolved)
+
+    @router.get("/agents/manifests")
+    async def agent_manifests(
+        request: Request,
+        server_url: str | None = Query(default=None),
+    ) -> dict[str, Any]:
+        resolved = (server_url or gw.config.public_base_url or str(request.base_url)).rstrip("/")
+        return build_agent_manifests(resolved, api_key_configured=bool((gw.config.api_key or "").strip()))
 
     @router.post("/mcp/call", dependencies=auth_dep)
     async def call_mcp(body: McpCallBody) -> dict[str, Any]:
@@ -299,8 +377,11 @@ def create_notebooklm_router(
 
 
 def create_app(config: GatewayConfig | None = None, gateway: NotebookLMGateway | None = None) -> FastAPI:
-    """Build standalone FastAPI application exposing Unified API, CORS, and optional API-Key auth."""
+    """Build standalone FastAPI application exposing Unified API, Remote MCP, CORS, and optional API-Key auth."""
     cfg = config or (gateway.config if gateway is not None else load_config())
+    bootstrap_credentials_from_env(cfg)
+    gw = gateway or NotebookLMGateway(cfg)
+
     app = FastAPI(title="NotebookLM Unified API", version=__version__)
     app.add_middleware(
         CORSMiddleware,
@@ -309,5 +390,70 @@ def create_app(config: GatewayConfig | None = None, gateway: NotebookLMGateway |
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.include_router(create_notebooklm_router(prefix="/v1", gateway=gateway, config=cfg))
+    app.include_router(create_notebooklm_router(prefix="/v1", gateway=gw, config=cfg))
+
+    def _check_header_key(x_api_key: str | None, authorization: str | None) -> None:
+        expected = (gw.config.api_key or "").strip()
+        if not expected:
+            return
+        candidate = (x_api_key or "").strip()
+        if not candidate and authorization and authorization.lower().startswith("bearer "):
+            candidate = authorization[7:].strip()
+        if not candidate or not hmac.compare_digest(candidate, expected):
+            raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
+
+    def _check_secret_path(secret: str) -> None:
+        expected = (gw.config.api_key or "").strip()
+        if not expected:
+            raise HTTPException(
+                status_code=403,
+                detail="Secret-path MCP requires NLM_API_KEY to be configured on the gateway.",
+            )
+        if not hmac.compare_digest(secret, expected):
+            raise HTTPException(status_code=401, detail="Invalid secret path")
+
+    async def _dispatch_mcp_request(request: Request) -> Response:
+        try:
+            payload = await request.json()
+        except Exception:  # noqa: BLE001
+            return JSONResponse(
+                status_code=400,
+                content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+            )
+        status_code, body = await handle_remote_mcp_rpc(gw, payload)
+        if body is None:
+            return Response(status_code=status_code)
+        return JSONResponse(status_code=status_code, content=body)
+
+    @app.head("/mcp")
+    async def mcp_head() -> Response:
+        return Response(status_code=200)
+
+    @app.post("/mcp")
+    async def mcp_post(
+        request: Request,
+        x_api_key: str | None = Header(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> Response:
+        _check_header_key(x_api_key, authorization)
+        return await _dispatch_mcp_request(request)
+
+    @app.head("/s/{secret}/mcp")
+    async def mcp_secret_head(secret: str) -> Response:
+        _check_secret_path(secret)
+        return Response(status_code=200)
+
+    @app.post("/s/{secret}/mcp")
+    async def mcp_secret_post(secret: str, request: Request) -> Response:
+        _check_secret_path(secret)
+        return await _dispatch_mcp_request(request)
+
+    @app.get("/.well-known/oauth-protected-resource")
+    async def well_known_oauth_resource() -> Response:
+        return Response(status_code=404)
+
+    @app.get("/.well-known/oauth-authorization-server")
+    async def well_known_oauth_server() -> Response:
+        return Response(status_code=404)
+
     return app

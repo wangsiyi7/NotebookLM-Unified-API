@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: notebooklm-unified-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /v1/health
+    envVars:
+      - key: NLM_API_KEY
+        generateValue: true
+      - key: NLM_API_PROJECT_ID
+        sync: false
+      - key: NLM_API_CLIENT_SECRET_B64
+        sync: false
+      - key: NLM_API_OAUTH_TOKEN_B64
+        sync: false
+      - key: NLM_API_PUBLIC_URL
+        sync: false

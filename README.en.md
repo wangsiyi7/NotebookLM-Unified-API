@@ -7,13 +7,15 @@
   &nbsp;&nbsp;·&nbsp;&nbsp;
   <a href="#-official-personal-beta-api-setup-41-steps-no-enterprise-needed">Personal Beta Setup</a>
   &nbsp;·&nbsp;
+  <a href="#-universal-agent-compatibility--one-click-cloud-deploy">Agents &amp; Cloud Deploy</a>
+  &nbsp;·&nbsp;
   <a href="#-dual-track-selector">Quick Selector</a>
   &nbsp;·&nbsp;
   <a href="#-track-a-zero-code-3-minute-beginner-quickstart">Beginner Quickstart</a>
   &nbsp;·&nbsp;
   <a href="#-track-b-developer--hardware-integration">Developers &amp; IoT</a>
   &nbsp;·&nbsp;
-  <a href="#-rest-api-endpoint-reference-17-routes">API Reference</a>
+  <a href="#-rest-api--remote-mcp-endpoint-reference">API Reference</a>
 </p>
 
 [![CI](https://github.com/wangsiyi7/NotebookLM-Unified-API/actions/workflows/ci.yml/badge.svg)](https://github.com/wangsiyi7/NotebookLM-Unified-API/actions/workflows/ci.yml)
@@ -68,7 +70,38 @@ Follow these verified steps (**do NOT** enable Discovery Engine / Gemini Enterpr
 | **Beginner / Non-Coder** | **[Track A: Zero-Code Swagger UI](#-track-a-zero-code-3-minute-beginner-quickstart)** ([Full 5-Step Guide](docs/QUICKSTART_BEGINNER.en.md)) | 3 terminal commands -> browser playground at `/docs` with zero coding | ~3 min |
 | **Python / FastAPI Engineer** | **[Track B: Python SDK & 3-Line Router Mount](#-track-b-developer--hardware-integration)** | Async `NotebookLMGateway` client or drop-in `create_notebooklm_router()` | ~2 min |
 | **Embedded / ESP32 / Pi Builder** | **[Track B: Edge IoT `/v1/device/*` Routes](#-track-b-developer--hardware-integration)** | Lean JSON payloads & 200 MiB raw byte uploads + Arduino/Pi examples | ~5 min |
-| **Claude / Cursor / Antigravity Agent** | **[Track B: stdio MCP Server (`nlm-api-mcp`)](#-track-b-developer--hardware-integration)** | 9 standardized MCP tools ready to copy into `mcp_config.json` | ~1 min |
+| **Claude / Cursor / Antigravity Agent** | **[Track B: stdio MCP Server (`nlm-api-mcp`)](#-track-b-developer--hardware-integration)** | 12 local stdio MCP tools or Remote Streamable HTTP `/mcp` | ~1 min |
+| **ChatGPT `.bot` / Gemini / Coze / Dify** | **[Universal Agent Compatibility & Cloud Deploy](#-universal-agent-compatibility--one-click-cloud-deploy)** ([Full Cloud Guide](docs/CLOUD_DEPLOY_AGENTS.en.md)) | Auto-generated ChatGPT OpenAPI 3.1.0, Gemini secret-path MCP, and Render/Docker/Cloudflare 1-click deploy | ~3 min |
+
+---
+
+## 🤖 Universal Agent Compatibility & One-Click Cloud Deploy
+
+Built-in **Universal Agent Adapters** and **Cloud Deployment Templates** let any cloud AI Agent use **100% of NotebookLM capabilities** (CRUD, URL/text, 200 MiB Base64 uploads, grounded Q&A, Studio generation, and Official MCP passthrough):
+
+| Agent Platform | Native Protocol | One-Click Endpoint |
+| :--- | :--- | :--- |
+| **ChatGPT Custom GPT / `.bot`** | OpenAPI 3.1.0 Actions (12 full-capability operations + `x-openai-isConsequential` + Bearer auth) | `https://<domain>/v1/agents/openapi-chatgpt.json` |
+| **Gemini Web Connected Apps** | Secret-path Remote Streamable HTTP MCP (2 composite tools `nlm_read` / `nlm_write`, minimal consent prompts) | `https://<domain>/s/<NLM_API_KEY>/mcp` |
+| **Claude / Cursor / Antigravity** | Remote Streamable HTTP MCP (`POST /mcp`) or local stdio `nlm-api-mcp` (12 tools) | `https://<domain>/mcp` + `Bearer` |
+| **Coze / Dify / FastGPT / n8n** | OpenAPI 3.1.0 import + OpenAI Function Calling tool schemas | `GET /v1/agents/manifests` |
+
+### 3-Step Cloud Launch (Zero-Cost Options Included)
+
+```bash
+# 1. Export your local Personal Beta OAuth credentials as Base64 cloud env vars
+nlm-api export-cloud-env --reveal
+
+# 2. Deploy via any bundled template:
+#    - Zero-credit-card instant HTTPS: docker compose --profile tunnel up -d
+#    - Render.com Free Blueprint: bundled render.yaml + Dockerfile
+#    - Railway / Fly.io: bundled railway.toml / fly.toml
+
+# 3. Export ready-to-paste Agent configs (OpenAPI + GPT Instructions + Multi-Platform Manifests)
+nlm-api agent-export --base-url https://your-gateway-domain.example.com --out ./agent-pack
+```
+
+> Full step-by-step cloud & Agent instructions: **[Multi-Agent & Cloud Deployment Guide ->](docs/CLOUD_DEPLOY_AGENTS.en.md)**
 
 ---
 
@@ -214,8 +247,8 @@ Add to your `mcp_config.json`:
 }
 ```
 
-Exposes **9 standard MCP tools**:
-`nlm_capabilities` · `nlm_probe` · `nlm_list_notebooks` · `nlm_create_notebook` · `nlm_add_url` · `nlm_add_text` · `nlm_add_file` · `nlm_ask` · `nlm_check_update`
+Exposes **12 standard local MCP tools**:
+`nlm_capabilities` · `nlm_probe` · `nlm_list_notebooks` · `nlm_create_notebook` · `nlm_list_sources` · `nlm_add_url` · `nlm_add_text` · `nlm_add_file` · `nlm_ask` · `nlm_generate_studio` · `nlm_call_official_mcp` · `nlm_check_update`
 
 </details>
 
@@ -245,13 +278,13 @@ curl -X POST http://127.0.0.1:8788/v1/ask \
 
 ---
 
-## 📡 REST API Endpoint Reference (17 Routes)
+## 📡 REST API & Remote MCP Endpoint Reference
 
-Defined in [`notebooklm_unified_api/server.py`](notebooklm_unified_api/server.py) under default prefix `/v1`:
+Defined in [`notebooklm_unified_api/server.py`](notebooklm_unified_api/server.py) and [`notebooklm_unified_api/agent_adapters.py`](notebooklm_unified_api/agent_adapters.py) under default prefix `/v1`:
 
 | Group | Method & Path | Auth | Description |
 | :--- | :--- | :--- | :--- |
-| **Health & Probe** | `GET /v1/health` | Public | Lightweight readiness probe for Docker / K8s / IoT heartbeats |
+| **Health & Probe** | `GET /v1/health` | Public | Lightweight readiness probe for Docker / Render / K8s / IoT heartbeats |
 | | `GET /v1/capabilities` | API Key (if set) | Returns Personal Beta REST / MCP & `[ch2]` readiness metadata |
 | | `GET /v1/probe` | API Key (if set) | Live connectivity probe across `notebook.googleapis.com` REST/MCP + drift check |
 | **Config & Auth** | `GET /v1/config` | API Key (if set) | Inspect sanitized runtime configuration |
@@ -262,8 +295,14 @@ Defined in [`notebooklm_unified_api/server.py`](notebooklm_unified_api/server.py
 | | `GET /v1/notebooks/{notebook_id}/sources` | API Key (if set) | List ingested sources inside a notebook |
 | | `POST /v1/sources/url` | API Key (if set) | Add a web URL source to a notebook |
 | | `POST /v1/sources/text` | API Key (if set) | Add raw text/markdown as a notebook source |
-| **Q&A & Official MCP** | `POST /v1/ask` | API Key (if set) | Grounded Q&A (via `session_ch2`) |
+| | `POST /v1/sources/upload-base64` | API Key (if set) | Base64 binary upload for JSON-only cloud Agents (up to 200 MiB) |
+| **Q&A / Studio / MCP** | `POST /v1/ask` | API Key (if set) | Grounded Q&A (via `session_ch2`) |
+| | `POST /v1/studio/generate` | API Key (if set) | Generate Audio/Video/Slide/Quiz Studio artifacts (via `session_ch2`) |
 | | `POST /v1/mcp/call` | API Key (if set) | Pass-through invocation against Google Official Streamable HTTP MCP |
+| **Universal Agents** | `GET /v1/agents/openapi-chatgpt.json` | Public Schema | Dynamic OpenAPI 3.1.0 schema for ChatGPT `.bot` / Custom GPT / Coze / Dify |
+| | `GET /v1/agents/manifests` | Sanitized Public | Ready-to-paste configs & system prompts (never leaks real secrets) |
+| | `POST / HEAD /mcp` | API Key (if set) | Remote Streamable HTTP MCP (`nlm_read` + `nlm_write` composite tools) |
+| | `POST / HEAD /s/{secret}/mcp` | Secret Path | Gemini Web Connected Apps secret-path Remote MCP (no OAuth required) |
 | **IoT Edge Routes** | `POST /v1/device/ingest` | API Key (if set) | Compact JSON ingestion (`nb`, `title`, `text`/`url`) for hardware nodes |
 | | `POST /v1/device/upload-raw` | API Key (if set) | Raw binary stream upload (up to 200 MiB) |
 | | `POST /v1/device/ask` | API Key (if set) | Minimal Q&A payload (`nb`, `q`, `max_chars` -> `a`) for displays & TTS |
@@ -283,7 +322,10 @@ Defined in [`notebooklm_unified_api/config.py`](notebooklm_unified_api/config.py
 | `NLM_API_DEFAULT_CHANNEL` | Preferred routing strategy (`auto` / `official_rest` / `official_mcp` / `session_ch2`) | `auto` |
 | `NLM_API_LANGUAGE` | Default Studio language hint | `zh_Hans` |
 | `NLM_API_PROXY` | Outbound HTTP/HTTPS proxy URL | `http://127.0.0.1:7890` |
-| `NLM_API_KEY` | Enforces `X-API-Key` / `Authorization: Bearer` on `/v1/*` (except `/v1/health`) | Unset (localhost mode) |
+| `NLM_API_KEY` | Enforces `X-API-Key` / `Authorization: Bearer` on `/v1/*` and `/mcp` | Unset (strongly recommended for cloud) |
+| `NLM_API_PUBLIC_URL` | Public HTTPS URL embedded in ChatGPT OpenAPI & Agent manifests | `https://your-app.onrender.com` |
+| `NLM_API_CLIENT_SECRET_B64` | Base64 `client_secret.json` auto-decoded on cloud container startup | Generate via `nlm-api export-cloud-env --reveal` |
+| `NLM_API_OAUTH_TOKEN_B64` | Base64 OAuth token auto-decoded on cloud container startup | Generate via `nlm-api export-cloud-env --reveal` |
 | `NLM_API_GITHUB_REPO` | Target GitHub repository checked by update commands | `wangsiyi7/NotebookLM-Unified-API` |
 
 ---

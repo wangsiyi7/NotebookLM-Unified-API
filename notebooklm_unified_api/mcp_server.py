@@ -80,11 +80,43 @@ def build_mcp_server() -> Any:
         return await gw.add_file(notebook_id, file_path, title=title, account=account)
 
     @mcp.tool()
+    async def nlm_list_sources(
+        notebook_id: str, account: str | None = None, channel: str | None = None
+    ) -> dict[str, Any]:
+        """List all sources inside a NotebookLM notebook."""
+        return await gw.list_sources(notebook_id, account=account, channel=channel)
+
+    @mcp.tool()
     async def nlm_ask(
         notebook_id: str, question: str, save_as_note: bool = False, account: str | None = None
     ) -> dict[str, Any]:
         """Ask a grounded question against a notebook (requires `[ch2]` extra)."""
         return await gw.ask(notebook_id, question, account=account, save_as_note=save_as_note)
+
+    @mcp.tool()
+    async def nlm_generate_studio(
+        notebook_id: str,
+        kind: str,
+        language: str | None = None,
+        instructions: str | None = None,
+        account: str | None = None,
+    ) -> dict[str, Any]:
+        """Generate a Studio artifact (audio, video, slide_deck, study_guide, mind_map, quiz, flashcards) via `[ch2]`."""
+        return await gw.generate_studio(
+            notebook_id,
+            kind,
+            cfg.home_path() / "studio_outputs",
+            language=language,
+            instructions=instructions,
+            account=account,
+        )
+
+    @mcp.tool()
+    async def nlm_call_official_mcp(
+        tool_name: str, arguments: dict[str, Any] | None = None, account: str | None = None
+    ) -> dict[str, Any]:
+        """Directly call any Google Official Personal Beta Remote MCP tool."""
+        return await gw.call_official_mcp(tool_name, arguments, account=account)
 
     @mcp.tool()
     async def nlm_check_update() -> dict[str, Any]:

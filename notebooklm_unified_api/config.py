@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -32,6 +34,7 @@ class GatewayConfig(BaseModel):
     default_language: str = "zh_Hans"
     proxy_url: str = ""
     api_key: str = ""
+    public_base_url: str = ""
     cors_origins: list[str] = Field(default_factory=lambda: ["*"])
     github_repo: str = DEFAULT_GITHUB_REPO
     auto_check_updates: bool = True
@@ -112,6 +115,7 @@ def load_config(home_dir: str | Path | None = None) -> GatewayConfig:
         "NLM_API_LANGUAGE": "default_language",
         "NLM_API_PROXY": "proxy_url",
         "NLM_API_KEY": "api_key",
+        "NLM_API_PUBLIC_URL": "public_base_url",
         "NLM_API_GITHUB_REPO": "github_repo",
     }
     for env_k, field_name in env_map.items():
@@ -119,7 +123,52 @@ def load_config(home_dir: str | Path | None = None) -> GatewayConfig:
         if val is not None and val.strip() != "":
             raw[field_name] = val.strip()
 
-    return GatewayConfig(**raw)
+    cfg = GatewayConfig(**raw)
+    bootstrap_credentials_from_env(cfg)
+    return cfg
+
+
+def _decode_b64_utf8(raw_b64: str) -> str:
+    cleaned = "".join(raw_b64.split())
+    return base64.b64decode(cleaned.encode("ascii"), validate=True).decode("utf-8")
+
+
+def bootstrap_credentials_from_env(cfg: GatewayConfig) -> dict[str, bool]:
+    """Decode optional cloud Base64 credential env vars into `home_dir` if files do not exist yet."""
+    status = {"client_secret_bootstrapped": False, "oauth_token_bootstrapped": False, "project_id_autofilled": False}
+
+    secret_b64 = (os.environ.get("NLM_API_CLIENT_SECRET_B64") or "").strip()
+    if secret_b64:
+        dest = cfg.get_client_secret_path()
+        try:
+            decoded = _decode_b64_utf8(secret_b64)
+            parsed = json.loads(decoded)
+            if isinstance(parsed, dict):
+                if not dest.is_file():
+                    _atomic_write_text(dest, json.dumps(parsed, ensure_ascii=False, indent=2) + "\n")
+                    status["client_secret_bootstrapped"] = True
+                if not cfg.project_id.strip():
+                    section = parsed.get("installed") or parsed.get("web") or {}
+                    if isinstance(section, dict) and section.get("project_id"):
+                        cfg.project_id = str(section["project_id"]).strip()
+                        status["project_id_autofilled"] = True
+        except (ValueError, binascii.Error, UnicodeDecodeError, OSError):
+            pass
+
+    token_b64 = (os.environ.get("NLM_API_OAUTH_TOKEN_B64") or "").strip()
+    if token_b64:
+        token_dest = cfg.get_oauth_token_path(cfg.default_account)
+        if not token_dest.is_file():
+            try:
+                decoded_tok = _decode_b64_utf8(token_b64)
+                parsed_tok = json.loads(decoded_tok)
+                if isinstance(parsed_tok, dict):
+                    _atomic_write_text(token_dest, json.dumps(parsed_tok, ensure_ascii=False, indent=2) + "\n")
+                    status["oauth_token_bootstrapped"] = True
+            except (ValueError, binascii.Error, UnicodeDecodeError, OSError):
+                pass
+
+    return status
 
 
 def save_config(cfg: GatewayConfig) -> Path:
