@@ -16,6 +16,7 @@ from . import __version__
 from .agent_adapters import build_agent_manifests, build_chatgpt_openapi, handle_remote_mcp_rpc
 from .channels import official_rest
 from .config import (
+    DEFAULT_PROJECT_ID,
     GatewayConfig,
     bootstrap_credentials_from_env,
     load_config,
@@ -174,7 +175,7 @@ def create_notebooklm_router(
     async def save_client_secret(body: ClientSecretBody) -> dict[str, Any]:
         try:
             res = official_rest.save_client_secret_content(gw.config, body.raw_json)
-            if not gw.config.project_id.strip() and res.get("project_id"):
+            if (not gw.config.project_id.strip() or gw.config.project_id.strip() == DEFAULT_PROJECT_ID) and res.get("project_id"):
                 merged = gw.config.model_copy(update={"project_id": str(res["project_id"]).strip()})
                 save_config(merged)
                 gw.config = merged

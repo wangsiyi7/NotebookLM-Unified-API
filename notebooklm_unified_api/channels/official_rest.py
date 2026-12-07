@@ -27,7 +27,7 @@ from google_auth_oauthlib.flow import (
     _WSGIRequestHandler,
 )
 
-from ..config import GatewayConfig
+from ..config import CLIENT_SECRET_PLACEHOLDER, GatewayConfig
 
 BASE_URL = "https://notebook.googleapis.com/v1"
 UPLOAD_BASE_URL = "https://notebook.googleapis.com/upload/v1"
@@ -35,9 +35,27 @@ SCOPES = ["https://www.googleapis.com/auth/notebook"]
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
 
+def is_placeholder_secret(value: str | None) -> bool:
+    raw = (value or "").strip()
+    return (not raw) or raw == CLIENT_SECRET_PLACEHOLDER or raw.startswith("<PASTE_")
+
+
 def has_client_secret(config: GatewayConfig) -> bool:
     p = config.get_client_secret_path()
-    return p.exists() and p.is_file()
+    if not (p.exists() and p.is_file()):
+        return False
+    try:
+        parsed = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(parsed, dict):
+            return False
+        section = parsed.get("installed") or parsed.get("web")
+        if not isinstance(section, dict):
+            return False
+        return bool(str(section.get("client_id") or "").strip()) and not is_placeholder_secret(
+            str(section.get("client_secret") or "")
+        )
+    except (OSError, json.JSONDecodeError):
+        return False
 
 
 def save_client_secret_content(config: GatewayConfig, raw_json: str) -> dict[str, Any]:
@@ -56,8 +74,8 @@ def save_client_secret_content(config: GatewayConfig, raw_json: str) -> dict[str
     section = parsed[kind]
     client_id = str(section.get("client_id") or "").strip()
     client_secret = str(section.get("client_secret") or "").strip()
-    if not client_id or not client_secret:
-        raise ValueError("Missing client_id or client_secret in OAuth configuration")
+    if not client_id or is_placeholder_secret(client_secret):
+        raise ValueError("Missing or placeholder client_secret in OAuth configuration; please fill in your real client_secret manually")
 
     dest = config.get_client_secret_path()
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -143,8 +161,10 @@ def start_oauth_flow(
     """Bind a loopback HTTP server and return `(auth_url, port, finish_fn)`."""
     acct = (account or config.default_account or "default").strip()
     secret_path = config.get_client_secret_path()
-    if not secret_path.exists():
-        raise FileNotFoundError(f"Missing client_secret.json at {secret_path}")
+    if not has_client_secret(config):
+        raise FileNotFoundError(
+            f"Missing valid client_secret in {secret_path}. Please manually fill in `client_secret` (keep pre-filled client_id/project_id) before running OAuth."
+        )
 
     _close_pending_server(acct)
     flow = InstalledAppFlow.from_client_secrets_file(str(secret_path), SCOPES)
@@ -206,8 +226,10 @@ def run_oauth_local_server(config: GatewayConfig, account: str | None = None) ->
     """Open local browser for interactive OAuth 2.0 consent and save token."""
     acct = (account or config.default_account or "default").strip()
     secret_path = config.get_client_secret_path()
-    if not secret_path.exists():
-        raise FileNotFoundError(f"Missing client_secret.json at {secret_path}")
+    if not has_client_secret(config):
+        raise FileNotFoundError(
+            f"Missing valid client_secret in {secret_path}. Please manually fill in `client_secret` (keep pre-filled client_id/project_id) before running OAuth."
+        )
     flow = InstalledAppFlow.from_client_secrets_file(str(secret_path), SCOPES)
     clean_proxy = (config.proxy_url or "").strip()
     if clean_proxy:

@@ -16,7 +16,14 @@ import uvicorn
 from . import __version__
 from .agent_adapters import build_agent_manifests, build_chatgpt_bot_instructions, build_chatgpt_openapi
 from .channels import official_rest
-from .config import GatewayConfig, load_config, redact_config_dict, save_config
+from .config import (
+    DEFAULT_PROJECT_ID,
+    GatewayConfig,
+    ensure_client_secret_template,
+    load_config,
+    redact_config_dict,
+    save_config,
+)
 from .gateway import NotebookLMGateway
 from .server import create_app
 from .updater import check_github_update, perform_self_update
@@ -29,7 +36,7 @@ def _print_json(data: Any) -> None:
 def _import_client_secret(cfg: GatewayConfig, secret_path: str) -> dict[str, Any]:
     raw_json = Path(secret_path).expanduser().read_text(encoding="utf-8")
     res = official_rest.save_client_secret_content(cfg, raw_json)
-    if not cfg.project_id.strip() and res.get("project_id"):
+    if (not cfg.project_id.strip() or cfg.project_id.strip() == DEFAULT_PROJECT_ID) and res.get("project_id"):
         cfg.project_id = str(res["project_id"]).strip()
         save_config(cfg)
         res["project_id_autofilled"] = True
@@ -43,6 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_init = sub.add_parser("init", help="Initialize ~/.notebooklm_unified_api/config.json")
     p_init.add_argument("--project-id", default=None)
+    p_init.add_argument("--client-id", default=None)
     p_init.add_argument("--client-secret", default=None, help="Path to Google Cloud Desktop OAuth client_secret.json")
     p_init.add_argument("--api-key", default=None)
     p_init.add_argument("--proxy", default=None)
@@ -83,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "init":
         if args.project_id is not None:
             cfg.project_id = args.project_id
+        if args.client_id is not None:
+            cfg.client_id = args.client_id
         if args.api_key is not None:
             cfg.api_key = args.api_key
         if args.proxy is not None:
@@ -91,6 +101,9 @@ def main(argv: list[str] | None = None) -> int:
             cfg.default_channel = args.channel
         saved_path = save_config(cfg)
         secret_res = _import_client_secret(cfg, args.client_secret) if args.client_secret else None
+        template_path, template_created = (None, False)
+        if secret_res is None:
+            template_path, template_created = ensure_client_secret_template(cfg)
         payload: dict[str, Any] = {
             "initialized": True,
             "config_path": str(saved_path),
@@ -98,6 +111,12 @@ def main(argv: list[str] | None = None) -> int:
         }
         if secret_res is not None:
             payload["client_secret"] = secret_res
+        elif template_path is not None:
+            payload["client_secret_template"] = {
+                "path": str(template_path),
+                "created": template_created,
+                "manual_step": "Fill in `installed.client_secret` manually before running `nlm-api auth-oauth`.",
+            }
         _print_json(payload)
         return 0
 

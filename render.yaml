@@ -8,7 +8,9 @@ services:
       - key: NLM_API_KEY
         generateValue: true
       - key: NLM_API_PROJECT_ID
-        sync: false
+        value: case-1-484403
+      - key: NLM_API_CLIENT_ID
+        value: 245177502250-itpi2flnp5cne3e0tplojj4tei7te6pg.apps.googleusercontent.com
       - key: NLM_API_CLIENT_SECRET_B64
         sync: false
       - key: NLM_API_OAUTH_TOKEN_B64

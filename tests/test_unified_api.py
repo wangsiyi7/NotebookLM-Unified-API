@@ -505,6 +505,34 @@ def test_chatgpt_bot_openapi_studio_base64_and_cloud_env_bootstrap(
     assert "REDACTED_BASE64" in env_out["cloud_env"]["NLM_API_CLIENT_SECRET_B64"]
 
 
+def test_default_project_client_id_and_manual_secret_template(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = tmp_path / "default_tpl_home"
+    monkeypatch.setenv("NLM_API_HOME", str(home))
+    monkeypatch.delenv("NLM_API_PROJECT_ID", raising=False)
+    monkeypatch.delenv("NLM_API_CLIENT_ID", raising=False)
+    monkeypatch.delenv("NLM_API_CLIENT_SECRET_B64", raising=False)
+    monkeypatch.delenv("NLM_API_OAUTH_TOKEN_B64", raising=False)
+
+    assert cli_main(["init"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["config"]["project_id"] == "case-1-484403"
+    assert out["config"]["client_id"] == "245177502250-itpi2flnp5cne3e0tplojj4tei7te6pg.apps.googleusercontent.com"
+    assert out["client_secret_template"]["created"] is True
+
+    tpl_path = home / "client_secret.json"
+    assert tpl_path.is_file()
+    tpl = json.loads(tpl_path.read_text(encoding="utf-8"))
+    assert tpl["installed"]["project_id"] == "case-1-484403"
+    assert tpl["installed"]["client_id"] == "245177502250-itpi2flnp5cne3e0tplojj4tei7te6pg.apps.googleusercontent.com"
+    assert tpl["installed"]["client_secret"] == "<PASTE_YOUR_CLIENT_SECRET_HERE>"
+
+    cfg = load_config()
+    assert official_rest.has_client_secret(cfg) is False
+    assert official_rest.check_oauth_status(cfg) == "not_configured"
+
+
 def test_upstream_rest_and_mcp_patched_methods(tmp_path: Path) -> None:
     from notebooklm_unified_api.channels import official_mcp, official_rest
 

@@ -9,7 +9,8 @@ services:
       - PORT=8788
       - NLM_API_HOME=/data
       - NLM_API_KEY=${NLM_API_KEY:-}
-      - NLM_API_PROJECT_ID=${NLM_API_PROJECT_ID:-}
+      - NLM_API_PROJECT_ID=${NLM_API_PROJECT_ID:-case-1-484403}
+      - NLM_API_CLIENT_ID=${NLM_API_CLIENT_ID:-245177502250-itpi2flnp5cne3e0tplojj4tei7te6pg.apps.googleusercontent.com}
       - NLM_API_PUBLIC_URL=${NLM_API_PUBLIC_URL:-}
       - NLM_API_CLIENT_SECRET_B64=${NLM_API_CLIENT_SECRET_B64:-}
       - NLM_API_OAUTH_TOKEN_B64=${NLM_API_OAUTH_TOKEN_B64:-}

@@ -14,6 +14,9 @@ from urllib.parse import urlsplit, urlunsplit
 from pydantic import BaseModel, Field
 
 DEFAULT_GITHUB_REPO = "wangsiyi7/NotebookLM-Unified-API"
+DEFAULT_PROJECT_ID = "case-1-484403"
+DEFAULT_CLIENT_ID = "245177502250-itpi2flnp5cne3e0tplojj4tei7te6pg.apps.googleusercontent.com"
+CLIENT_SECRET_PLACEHOLDER = "<PASTE_YOUR_CLIENT_SECRET_HERE>"
 _SAFE_SEGMENT_RX = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -28,7 +31,8 @@ class GatewayConfig(BaseModel):
     """Unified runtime configuration shared by SDK, REST gateway, CLI, and MCP."""
 
     home_dir: str = Field(default_factory=lambda: str(default_home_dir()))
-    project_id: str = ""
+    project_id: str = DEFAULT_PROJECT_ID
+    client_id: str = DEFAULT_CLIENT_ID
     default_account: str = "default"
     default_channel: str = Field(default="auto", pattern="^(auto|official_rest|official_mcp|session_ch2)$")
     default_language: str = "zh_Hans"
@@ -110,6 +114,7 @@ def load_config(home_dir: str | Path | None = None) -> GatewayConfig:
 
     env_map = {
         "NLM_API_PROJECT_ID": "project_id",
+        "NLM_API_CLIENT_ID": "client_id",
         "NLM_API_DEFAULT_ACCOUNT": "default_account",
         "NLM_API_DEFAULT_CHANNEL": "default_channel",
         "NLM_API_LANGUAGE": "default_language",
@@ -147,11 +152,13 @@ def bootstrap_credentials_from_env(cfg: GatewayConfig) -> dict[str, bool]:
                 if not dest.is_file():
                     _atomic_write_text(dest, json.dumps(parsed, ensure_ascii=False, indent=2) + "\n")
                     status["client_secret_bootstrapped"] = True
-                if not cfg.project_id.strip():
+                if (not cfg.project_id.strip() or cfg.project_id.strip() == DEFAULT_PROJECT_ID):
                     section = parsed.get("installed") or parsed.get("web") or {}
                     if isinstance(section, dict) and section.get("project_id"):
                         cfg.project_id = str(section["project_id"]).strip()
                         status["project_id_autofilled"] = True
+                    if isinstance(section, dict) and section.get("client_id"):
+                        cfg.client_id = str(section["client_id"]).strip()
         except (ValueError, binascii.Error, UnicodeDecodeError, OSError):
             pass
 
@@ -169,6 +176,30 @@ def bootstrap_credentials_from_env(cfg: GatewayConfig) -> dict[str, bool]:
                 pass
 
     return status
+
+
+def build_client_secret_template(cfg: GatewayConfig) -> dict[str, Any]:
+    """Build a Desktop OAuth `client_secret.json` template with pre-filled client_id & project_id and manual secret placeholder."""
+    return {
+        "installed": {
+            "client_id": (cfg.client_id or DEFAULT_CLIENT_ID).strip(),
+            "project_id": (cfg.project_id or DEFAULT_PROJECT_ID).strip(),
+            "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+            "token_uri": "https://oauth2.googleapis.com/token",
+            "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+            "client_secret": CLIENT_SECRET_PLACEHOLDER,
+            "redirect_uris": ["http://localhost"],
+        }
+    }
+
+
+def ensure_client_secret_template(cfg: GatewayConfig) -> tuple[Path, bool]:
+    """Create a pre-filled `client_secret.json` template (secret left blank for manual entry) if absent."""
+    dest = cfg.get_client_secret_path()
+    if dest.is_file():
+        return dest, False
+    _atomic_write_text(dest, json.dumps(build_client_secret_template(cfg), ensure_ascii=False, indent=2) + "\n")
+    return dest, True
 
 
 def save_config(cfg: GatewayConfig) -> Path:
